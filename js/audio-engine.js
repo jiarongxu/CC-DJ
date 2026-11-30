@@ -1,14 +1,17 @@
 /**
- * Coca-Cola Remixer — Studio Web Audio Engine
+ * Coca-Cola Remixer — Studio Web Audio Engine (UI/UX Enhanced Edition)
  *
  * Features:
  * - 4 stem channels (DRUMS, BASS, CHORDS, MELODY), each independently switchable
- *   across 3 genres (COUNTRY, EDM, HIP HOP) with real-time stereo VU metering
+ *   across 6 genres:
+ *     Pack A (Classic): COUNTRY, HIP HOP, EDM
+ *     Pack B (Groove):  DISCO FUNK, REGGAETON, LO-FI
+ * - Custom MP3 / WAV / Audio File Turntable Deck with real-time DJ filter, EQ,
+ *   reverse spinback, and vinyl scratch scrubbing
  * - 4 synthesized stereo Coca-Cola FX sample buffers (AHH, POP, CLINK, FIZZ)
- *   supporting one-shot trigger, reverse playback, and real-time turntable scratch scrubbing
- * - 8-step beat-synced Sequencer with 3 voices (GUITAR, PIANO, SYNTH) & LOW/HIGH timbre filter
+ * - 8-step beat-synced Sequencer (GUITAR, PIANO, SYNTH) & LOW/HIGH timbre filter
  * - Master Biquad Equalizer (BASS low-shelf, TREBLE high-shelf, ON/OFF bypass)
- * - Master stereo analyser + MediaRecorder / WAV mix capture for PUBLISH export
+ * - Master stereo analyser + MediaRecorder mix capture for PUBLISH export
  */
 
 export class CokeAudioEngine {
@@ -16,20 +19,20 @@ export class CokeAudioEngine {
     this.ctx = null;
     this.isPlaying = false;
     this.bpm = 120;
-    this.playbackRate = 1.0; // Nudged by FWD / REV / Jog wheel
+    this.playbackRate = 1.0;
     this.reverseMode = false;
 
     // Transport timing
     this.startTime = 0;
-    this.elapsedOffset = 11.7119; // Start with realistic counter display before first play, resets on start/restart
+    this.elapsedOffset = 11.7119;
     this.hasStartedOnce = false;
     this.currentStep16 = 0;
-    this.currentSeqStep8 = 5; // 0-indexed: step 6 highlighted initially like reference photo!
+    this.currentSeqStep8 = 5; // 0-indexed: step 6 highlighted initially like reference photo
     this.nextNoteTime = 0;
     this.schedulerTimer = null;
     this.totalBeats = 4.6156;
 
-    // Stem states (matching reference photo: all 4 active, EDM selected, faders at -3 dB)
+    // Stem states
     this.stems = {
       drums:  { active: true, genre: 'EDM', db: -3, gainNode: null, analyserL: null, analyserR: null, splitter: null },
       bass:   { active: true, genre: 'EDM', db: -3, gainNode: null, analyserL: null, analyserR: null, splitter: null },
@@ -37,27 +40,34 @@ export class CokeAudioEngine {
       melody: { active: true, genre: 'EDM', db: -3, gainNode: null, analyserL: null, analyserR: null, splitter: null },
     };
 
-    // Remixer section state (matching reference photo: AHH selected, slider ~0.46)
+    // Remixer section state
     this.selectedFx = 'ahh';
     this.remixerSlider = 0.46; // 0..1 (LOW..HIGH)
     this.fxBuffers = {};
     this.fxBuffersRev = {};
     this.noiseBuffer = null;
 
-    // Sequencer state (matching reference photo: steps 1,2,3,5 ON; step 6 active playhead; GUITAR; slider ~0.76)
+    // Custom uploaded MP3 / WAV Deck state
+    this.customTrackName = null;
+    this.customTrackBuffer = null;
+    this.customTrackBufferRev = null;
+    this.customTrackSource = null;
+    this.customTrackStartCtxTime = 0;
+    this.customTrackOffset = 0;
+    this.deckGain = null;
+
+    // Sequencer state
     this.seqSteps = [true, true, true, false, true, false, false, false];
     this.seqInstrument = 'guitar'; // 'guitar' | 'piano' | 'synth'
     this.seqSlider = 0.76; // 0..1 (LOW..HIGH)
 
-    // Equalizer state (matching reference photo: ~0.72 on both bottle caps, ON)
+    // Equalizer state
     this.eqEnabled = true;
-    this.eqBass = 0.72;   // 0..1 -> -12dB..+12dB
-    this.eqTreble = 0.72; // 0..1 -> -12dB..+12dB
+    this.eqBass = 0.72;   // 0..1 -> -13dB..+13dB
+    this.eqTreble = 0.72; // 0..1 -> -13dB..+13dB
 
     // Scratch state
     this.lastScratchTime = 0;
-    this.scratchSource = null;
-    this.scratchGain = null;
 
     // Recording state
     this.mediaDest = null;
@@ -82,9 +92,12 @@ export class CokeAudioEngine {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AudioCtx();
 
-    // Master chain: stemsBus -> remixerFilter -> eqBassNode -> eqTrebleNode -> masterCompressor -> masterGain -> destination
+    // Master chain: (stemsBus + deckGain) -> remixerFilter -> eqBassNode -> eqTrebleNode -> masterCompressor -> masterGain -> destination
     this.stemsBus = this.ctx.createGain();
     this.stemsBus.gain.value = 0.9;
+
+    this.deckGain = this.ctx.createGain();
+    this.deckGain.gain.value = 0.92;
 
     this.remixerFilter = this.ctx.createBiquadFilter();
     this.remixerFilter.type = 'peaking';
@@ -114,11 +127,9 @@ export class CokeAudioEngine {
     this.masterAnalyser.fftSize = 1024;
     this.masterAnalyser.smoothingTimeConstant = 0.75;
 
-    // FX bus feeds into EQ so Coke FX & scratch get EQ'd and captured in recordings
     this.fxBus = this.ctx.createGain();
     this.fxBus.gain.value = 0.95;
 
-    // Sequencer bus
     this.seqFilter = this.ctx.createBiquadFilter();
     this.seqFilter.type = 'lowpass';
     this.seqBus = this.ctx.createGain();
@@ -127,6 +138,7 @@ export class CokeAudioEngine {
 
     // Wire graph
     this.stemsBus.connect(this.remixerFilter);
+    this.deckGain.connect(this.remixerFilter);
     this.remixerFilter.connect(this.eqBassNode);
     this.fxBus.connect(this.eqBassNode);
     this.seqBus.connect(this.eqBassNode);
@@ -137,13 +149,11 @@ export class CokeAudioEngine {
     this.masterGain.connect(this.masterAnalyser);
     this.masterAnalyser.connect(this.ctx.destination);
 
-    // Recording destination
     if (this.ctx.createMediaStreamDestination) {
       this.mediaDest = this.ctx.createMediaStreamDestination();
       this.masterGain.connect(this.mediaDest);
     }
 
-    // Create per-stem gain & dual L/R stereo analysers
     for (const key of Object.keys(this.stems)) {
       const stem = this.stems[key];
       stem.gainNode = this.ctx.createGain();
@@ -218,18 +228,17 @@ export class CokeAudioEngine {
   updateRemixerSlider(val) {
     this.remixerSlider = Math.max(0, Math.min(1, val));
     if (!this.ctx) return;
-    // Center (0.5) is neutral; < 0.5 sweeps warm resonant DJ low-pass; > 0.5 adds crisp high-energy resonant boost
     const now = this.ctx.currentTime;
     if (this.remixerSlider < 0.44) {
-      const norm = this.remixerSlider / 0.44; // 0..1
+      const norm = this.remixerSlider / 0.44;
       this.remixerFilter.type = 'lowpass';
-      const freq = 220 * Math.pow(75, norm); // 220Hz .. 16500Hz
+      const freq = 220 * Math.pow(75, norm);
       this.remixerFilter.frequency.setTargetAtTime(freq, now, 0.02);
       this.remixerFilter.Q.setTargetAtTime(2.6 - norm * 1.8, now, 0.02);
     } else if (this.remixerSlider > 0.56) {
-      const norm = (this.remixerSlider - 0.56) / 0.44; // 0..1
+      const norm = (this.remixerSlider - 0.56) / 0.44;
       this.remixerFilter.type = 'highpass';
-      const freq = 25 * Math.pow(38, norm); // 25Hz .. 950Hz DJ filter sweep
+      const freq = 25 * Math.pow(38, norm);
       this.remixerFilter.frequency.setTargetAtTime(freq, now, 0.02);
       this.remixerFilter.Q.setTargetAtTime(1.2 + norm * 2.4, now, 0.02);
     } else {
@@ -240,12 +249,33 @@ export class CokeAudioEngine {
     }
   }
 
+  getRemixerFilterReadout() {
+    if (this.remixerSlider < 0.44) {
+      const norm = this.remixerSlider / 0.44;
+      const freq = 220 * Math.pow(75, norm);
+      return `DJ FILTER: LPF ${freq >= 1000 ? `${(freq / 1000).toFixed(1)} kHz` : `${Math.round(freq)} Hz`}`;
+    }
+    if (this.remixerSlider > 0.56) {
+      const norm = (this.remixerSlider - 0.56) / 0.44;
+      const freq = 25 * Math.pow(38, norm);
+      return `DJ FILTER: HPF ${Math.round(freq)} Hz`;
+    }
+    return 'DJ FILTER: FLAT (BYPASS)';
+  }
+
   updateSeqSlider(val) {
     this.seqSlider = Math.max(0, Math.min(1, val));
     if (!this.ctx) return;
-    const freq = 420 * Math.pow(28, this.seqSlider); // 420 Hz .. 11,760 Hz
+    const freq = 420 * Math.pow(28, this.seqSlider);
     this.seqFilter.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.02);
     this.seqFilter.Q.setTargetAtTime(1.4 + this.seqSlider * 2.2, this.ctx.currentTime, 0.02);
+  }
+
+  getSeqSliderReadout() {
+    const freq = 420 * Math.pow(28, this.seqSlider);
+    const oct = this.seqSlider > 0.72 ? ' (+1 OCT)' : this.seqSlider < 0.25 ? ' (-1 OCT)' : '';
+    const fStr = freq >= 1000 ? `${(freq / 1000).toFixed(1)} kHz` : `${Math.round(freq)} Hz`;
+    return `SEQ TONE: ${fStr}${oct}`;
   }
 
   updateEq() {
@@ -255,12 +285,94 @@ export class CokeAudioEngine {
       this.eqBassNode.gain.setTargetAtTime(0, now, 0.02);
       this.eqTrebleNode.gain.setTargetAtTime(0, now, 0.02);
     } else {
-      const bassDb = (this.eqBass - 0.5) * 26;     // -13 dB .. +13 dB
-      const trebleDb = (this.eqTreble - 0.5) * 26; // -13 dB .. +13 dB
+      const bassDb = (this.eqBass - 0.5) * 26;
+      const trebleDb = (this.eqTreble - 0.5) * 26;
       this.eqBassNode.gain.setTargetAtTime(bassDb, now, 0.02);
       this.eqTrebleNode.gain.setTargetAtTime(trebleDb, now, 0.02);
     }
   }
+
+  getEqReadout(band, val) {
+    const db = (val - 0.5) * 26;
+    const sign = db > 0.05 ? '+' : '';
+    const state = this.eqEnabled ? '' : ' (BYP)';
+    return `${band} EQ: ${sign}${db.toFixed(1)} dB${state}`;
+  }
+
+  // =========================================================================
+  // CUSTOM MP3 / AUDIO FILE TURNTABLE DECK
+  // =========================================================================
+
+  async loadCustomTrack(file) {
+    this.init();
+    const arrayBuffer = await file.arrayBuffer();
+    const decoded = await this.ctx.decodeAudioData(arrayBuffer);
+
+    this._stopCustomTrackNode();
+    this.customTrackBuffer = decoded;
+    this.customTrackBufferRev = this._createReversedBuffer(decoded);
+    this.customTrackName = file.name.replace(/\.[^.]+$/, '');
+    this.customTrackOffset = 0;
+
+    if (!this.isPlaying) {
+      this.start();
+    } else {
+      this._startCustomTrackNode();
+    }
+    return this.customTrackName;
+  }
+
+  ejectCustomTrack() {
+    this._stopCustomTrackNode();
+    this.customTrackBuffer = null;
+    this.customTrackBufferRev = null;
+    this.customTrackName = null;
+    this.customTrackOffset = 0;
+  }
+
+  _startCustomTrackNode() {
+    if (!this.ctx || !this.customTrackBuffer) return;
+    this._stopCustomTrackNode(false);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.reverseMode ? this.customTrackBufferRev : this.customTrackBuffer;
+    src.loop = true;
+    src.playbackRate.value = Math.max(0.25, Math.abs(this.playbackRate));
+    src.connect(this.deckGain);
+
+    const dur = src.buffer.duration;
+    const startOffset = ((this.customTrackOffset % dur) + dur) % dur;
+    const actualOffset = this.reverseMode ? (dur - startOffset) % dur : startOffset;
+
+    this.customTrackStartCtxTime = this.ctx.currentTime;
+    src.start(0, actualOffset);
+    this.customTrackSource = src;
+  }
+
+  _stopCustomTrackNode(saveOffset = true) {
+    if (this.customTrackSource && this.ctx && this.customTrackBuffer) {
+      if (saveOffset) {
+        const dt = (this.ctx.currentTime - this.customTrackStartCtxTime) * Math.abs(this.playbackRate);
+        const dur = this.customTrackBuffer.duration;
+        if (this.reverseMode) {
+          this.customTrackOffset = (((this.customTrackOffset - dt) % dur) + dur) % dur;
+        } else {
+          this.customTrackOffset = (this.customTrackOffset + dt) % dur;
+        }
+      }
+      try {
+        this.customTrackSource.stop();
+        this.customTrackSource.disconnect();
+      } catch {
+        // Ignore already stopped source
+      }
+      this.customTrackSource = null;
+    }
+  }
+
+  // =========================================================================
+  // TRANSPORT CONTROLS
+  // =========================================================================
 
   start() {
     this.init();
@@ -280,6 +392,10 @@ export class CokeAudioEngine {
     this.startTime = this.ctx.currentTime;
     this.nextNoteTime = this.ctx.currentTime + 0.04;
 
+    if (this.customTrackBuffer) {
+      this._startCustomTrackNode();
+    }
+
     this.schedulerTimer = setInterval(() => this._scheduler(), 22);
   }
 
@@ -289,6 +405,7 @@ export class CokeAudioEngine {
     if (this.ctx) {
       this.elapsedOffset += this.ctx.currentTime - this.startTime;
     }
+    this._stopCustomTrackNode(true);
     if (this.schedulerTimer) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -306,11 +423,12 @@ export class CokeAudioEngine {
 
   restart() {
     this.init();
-    const wasPlaying = this.isPlaying;
     if (this.schedulerTimer) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
     }
+    this._stopCustomTrackNode(false);
+    this.customTrackOffset = 0;
     this.isPlaying = false;
     this.hasStartedOnce = true;
     this.elapsedOffset = 0;
@@ -318,11 +436,8 @@ export class CokeAudioEngine {
     this.currentStep16 = 0;
     this.currentSeqStep8 = 0;
     if (this.onStepChange) this.onStepChange(0);
-    // Trigger subtle refreshing fizz on restart & start immediately
     this.triggerFx('fizz', 0.45);
-    if (wasPlaying || true) {
-      this.start();
-    }
+    this.start();
   }
 
   getTransportDisplay() {
@@ -371,7 +486,6 @@ export class CokeAudioEngine {
   }
 
   _scheduleStep(step16, time) {
-    // Update 8-step sequencer on every 8th note (even 16th steps)
     if (step16 % 2 === 0) {
       const step8 = (step16 / 2) % 8;
       const delayMs = Math.max(0, (time - this.ctx.currentTime) * 1000);
@@ -385,7 +499,6 @@ export class CokeAudioEngine {
       }
     }
 
-    // Play 4 Stem Channels according to each stem's selected genre
     this._scheduleDrums(this.stems.drums.genre, step16, time);
     this._scheduleBass(this.stems.bass.genre, step16, time);
     this._scheduleChords(this.stems.chords.genre, step16, time);
@@ -393,7 +506,7 @@ export class CokeAudioEngine {
   }
 
   // =========================================================================
-  // STEM 1: DRUMS (EDM, HIP HOP, COUNTRY)
+  // STEM 1: DRUMS — 6 GENRES (EDM, HIP HOP, COUNTRY, DISCO FUNK, REGGAETON, LO-FI)
   // =========================================================================
 
   _scheduleDrums(genre, step, time) {
@@ -401,36 +514,67 @@ export class CokeAudioEngine {
     if (!out) return;
 
     if (genre === 'EDM') {
-      // Four-on-the-floor festival house beat
       if (step % 4 === 0) this._synthKick(out, time, 148, 44, 0.28, 0.95);
       if (step === 4 || step === 12) this._synthClapSnare(out, time, 0.78, true);
-      if (step % 4 === 2) this._synthHat(out, time, 0.17, 0.48); // Open offbeat hat
+      if (step % 4 === 2) this._synthHat(out, time, 0.17, 0.48);
       else this._synthHat(out, time, 0.04, step % 2 === 1 ? 0.22 : 0.14);
       if (step === 15) this._synthSnareFill(out, time, 0.35);
     } else if (genre === 'HIP HOP') {
-      // Boom-bap / 808 bounce
       if (step === 0 || step === 3 || step === 6 || step === 10) {
         this._synthKick(out, time, 115, 36, 0.36, 0.98);
       }
       if (step === 4 || step === 12) {
         this._synthClapSnare(out, time, 0.85, false);
       }
-      // Trap hi-hat groove + roll on step 14-15
       if (step % 2 === 0) {
         this._synthHat(out, time, 0.045, 0.32);
       } else if (step === 7 || step === 13 || step === 15) {
         this._synthHat(out, time, 0.03, 0.26);
         this._synthHat(out, time + 0.055, 0.025, 0.2);
       }
+    } else if (genre === 'DISCO FUNK') {
+      // Classic 70s Studio 54 disco four-on-the-floor + sizzling open offbeat hats & handclaps
+      if (step % 4 === 0) this._synthKick(out, time, 132, 48, 0.24, 0.9);
+      if (step === 4 || step === 12) {
+        this._synthClapSnare(out, time, 0.82, true);
+        this._synthClapSnare(out, time + 0.014, 0.42, true);
+      }
+      if (step % 4 === 2) {
+        this._synthHat(out, time, 0.2, 0.52);
+      } else {
+        this._synthHat(out, time, 0.035, 0.24);
+      }
+      if (step === 11 || step === 14) this._synthTambourine(out, time, 0.28);
+    } else if (genre === 'REGGAETON') {
+      // Iconic Latin Dembow pattern (kick on every quarter + syncopated dembow snare on 3, 6, 11, 14)
+      if (step % 4 === 0) this._synthKick(out, time, 136, 40, 0.31, 0.96);
+      if (step === 3 || step === 6 || step === 11 || step === 14) {
+        const accent = (step === 3 || step === 11) ? 0.82 : 0.68;
+        this._synthRimSnare(out, time, accent);
+      }
+      if (step % 2 === 0) this._synthHat(out, time, 0.035, 0.22);
+    } else if (genre === 'LO-FI') {
+      // Laid-back swung J-Dilla dusty pocket (+20ms swing on odd 16th steps)
+      const swing = step % 2 === 1 ? 0.02 : 0;
+      const t = time + swing;
+      if (step === 0 || step === 7 || step === 10) {
+        this._synthKick(out, t, 98, 42, 0.26, 0.82);
+      }
+      if (step === 4 || step === 12) {
+        this._synthRimSnare(out, t, 0.58);
+      }
+      if (step % 2 === 0 || step === 15) {
+        this._synthLoFiHat(out, t, 0.05, 0.2);
+      }
     } else {
-      // COUNTRY: Driving Nashville stomp-train beat with brushed snare & tambourine
+      // COUNTRY
       if (step === 0 || step === 8 || step === 10) {
         this._synthKick(out, time, 118, 52, 0.22, 0.86);
       }
       if (step === 4 || step === 12) {
         this._synthCountrySnare(out, time, 0.72);
       } else if (step % 2 === 1) {
-        this._synthCountrySnare(out, time + 0.012, 0.22); // Shuffle ghost brush
+        this._synthCountrySnare(out, time + 0.012, 0.22);
       }
       if (step % 4 === 2) {
         this._synthTambourine(out, time, 0.32);
@@ -460,7 +604,6 @@ export class CokeAudioEngine {
   }
 
   _synthClapSnare(dest, time, amp, bright) {
-    // Noise burst + body tone
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
@@ -493,6 +636,53 @@ export class CokeAudioEngine {
     oGain.connect(dest);
     osc.start(time);
     osc.stop(time + 0.11);
+  }
+
+  _synthRimSnare(dest, time, amp) {
+    // Tight woody Latin / Lo-Fi rim-snare transient
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, time);
+    osc.frequency.exponentialRampToValueAtTime(145, time + 0.065);
+    gain.gain.setValueAtTime(amp * 0.78, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(time);
+    osc.stop(time + 0.1);
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1750;
+    bp.Q.value = 1.4;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(amp * 0.55, time);
+    nGain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(dest);
+    noise.start(time);
+    noise.stop(time + 0.13);
+  }
+
+  _synthLoFiHat(dest, time, dur, amp) {
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 3900;
+    bp.Q.value = 1.1;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(amp, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    noise.connect(bp);
+    bp.connect(gain);
+    gain.connect(dest);
+    noise.start(time);
+    noise.stop(time + dur + 0.02);
   }
 
   _synthCountrySnare(dest, time, amp) {
@@ -544,20 +734,18 @@ export class CokeAudioEngine {
   }
 
   // =========================================================================
-  // STEM 2: BASS (EDM, HIP HOP, COUNTRY) — Key: A minor / C major
+  // STEM 2: BASS — 6 GENRES (Key: A minor / C major)
   // =========================================================================
 
   _scheduleBass(genre, step, time) {
     const out = this.stems.bass.gainNode;
     if (!out) return;
 
-    // 16-step progression roots: Am -> F -> C -> G (4 steps each)
     const barIdx = Math.floor(step / 4);
     const rootsMidi = [45, 41, 48, 43]; // A2, F2, C3, G2
     const root = rootsMidi[barIdx];
 
     if (genre === 'EDM') {
-      // Pumping offbeat & driving 16th electro bass
       const pattern = [0, null, 12, 0, 0, null, 12, 7, 0, null, 12, 0, 0, 7, 12, 7];
       const offset = pattern[step];
       if (offset !== null) {
@@ -565,14 +753,36 @@ export class CokeAudioEngine {
         this._playBassNote(out, this._midiToFreq(root + offset - 12), time, 0.13, 'sawtooth', 950, vel);
       }
     } else if (genre === 'HIP HOP') {
-      // Deep warm 808 sub glide
       const hits = { 0: 0, 3: 0, 6: 7, 8: 0, 10: 0, 14: 3 };
       if (step in hits) {
         const midi = root + hits[step] - 12;
         this._playBassNote(out, this._midiToFreq(midi), time, 0.34, 'triangle', 380, 0.85);
       }
+    } else if (genre === 'DISCO FUNK') {
+      // Syncopated octave-slap funk bassline with envelope pop
+      const funkPat = [0, 12, null, 0, 10, 12, null, 7, 0, 12, null, 0, 5, 7, 10, 12];
+      const off = funkPat[step];
+      if (off !== null) {
+        const isPop = off >= 10;
+        this._playBassNote(out, this._midiToFreq(root + off - 12), time, isPop ? 0.11 : 0.16, 'sawtooth', isPop ? 1650 : 880, 0.76);
+      }
+    } else if (genre === 'REGGAETON') {
+      // Deep Latin tumbado sub-bass hitting on 0, 6, 8, 14
+      const tumbado = { 0: 0, 6: 7, 8: 0, 14: 5 };
+      if (step in tumbado) {
+        const midi = root + tumbado[step] - 12;
+        this._playBassNote(out, this._midiToFreq(midi), time, 0.38, 'sine', 320, 0.9);
+      }
+    } else if (genre === 'LO-FI') {
+      // Warm muted round jazz-hop bass with lazy pocket
+      const swing = step % 2 === 1 ? 0.02 : 0;
+      const lofiHits = { 0: 0, 5: 7, 8: 0, 11: 4, 14: 7 };
+      if (step in lofiHits) {
+        const midi = root + lofiHits[step] - 12;
+        this._playBassNote(out, this._midiToFreq(midi), time + swing, 0.36, 'triangle', 290, 0.78);
+      }
     } else {
-      // COUNTRY: Alternating root-fifth upright/electric plucked bass
+      // COUNTRY
       if (step % 2 === 0) {
         const isFifth = (step % 4 === 2);
         const midi = root + (isFifth ? 7 : 0) - 12;
@@ -613,7 +823,7 @@ export class CokeAudioEngine {
   }
 
   // =========================================================================
-  // STEM 3: CHORDS (EDM, HIP HOP, COUNTRY)
+  // STEM 3: CHORDS — 6 GENRES
   // =========================================================================
 
   _scheduleChords(genre, step, time) {
@@ -629,18 +839,34 @@ export class CokeAudioEngine {
     const chord = chords[Math.floor(step / 4)];
 
     if (genre === 'EDM') {
-      // Syncopated festival supersaw stabs
       if (step % 4 === 0 || step % 4 === 2 || step === 15) {
         const dur = step % 4 === 2 ? 0.22 : 0.14;
         this._playChord(out, chord, time, dur, 'sawtooth', 2900, 0.22, true);
       }
     } else if (genre === 'HIP HOP') {
-      // Lush electric Rhodes neo-soul chords on beat 1 & anticipated beat 3
       if (step === 0 || step === 4 || step === 8 || step === 11 || step === 12) {
         this._playChord(out, chord, time, 0.42, 'sine', 1600, 0.28, false);
       }
+    } else if (genre === 'DISCO FUNK') {
+      // Tight Nile-Rodgers rhythm wah-guitar 16th stabs
+      const funkSteps = [1, 3, 6, 7, 9, 11, 14, 15];
+      if (funkSteps.includes(step)) {
+        const hiChord = chord.map((n) => n + 12);
+        this._playChord(out, hiChord, time, 0.095, 'sawtooth', 3600, 0.2, false);
+      }
+    } else if (genre === 'REGGAETON') {
+      // Warm tropical offbeat plucked minor/major stabs (skank/marimba)
+      if (step === 2 || step === 6 || step === 10 || step === 14) {
+        this._playChord(out, chord, time, 0.16, 'triangle', 2400, 0.3, false);
+      }
+    } else if (genre === 'LO-FI') {
+      // Lush tape-warbled 9th Rhodes chords sustaining gently
+      if (step === 0 || step === 4 || step === 8 || step === 12) {
+        const ninthChord = [...chord, chord[0] + 14];
+        this._playLoFiTapeChord(out, ninthChord, time, 0.58, 0.24);
+      }
     } else {
-      // COUNTRY: Strummy acoustic rhythm guitar pattern (Down - Down-Up)
+      // COUNTRY
       const strumSteps = [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15];
       if (strumSteps.includes(step)) {
         const isUp = step % 2 === 1;
@@ -683,8 +909,43 @@ export class CokeAudioEngine {
     });
   }
 
+  _playLoFiTapeChord(dest, midiNotes, time, dur, amp) {
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1150, time);
+    filter.frequency.exponentialRampToValueAtTime(680, time + dur);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(amp, time + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+    // Subtle analog tape pitch-flutter LFO
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    lfo.frequency.value = 4.2;
+    lfoGain.gain.value = 11; // cents detune warble
+    lfo.connect(lfoGain);
+
+    filter.connect(gain);
+    gain.connect(dest);
+
+    lfo.start(time);
+    lfo.stop(time + dur + 0.02);
+
+    midiNotes.forEach((m, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(this._midiToFreq(m), time + idx * 0.014);
+      lfoGain.connect(osc.detune);
+      osc.connect(filter);
+      osc.start(time + idx * 0.014);
+      osc.stop(time + dur + 0.02);
+    });
+  }
+
   // =========================================================================
-  // STEM 4: MELODY (EDM, HIP HOP, COUNTRY)
+  // STEM 4: MELODY — 6 GENRES
   // =========================================================================
 
   _scheduleMelody(genre, step, time) {
@@ -692,19 +953,36 @@ export class CokeAudioEngine {
     if (!out) return;
 
     if (genre === 'EDM') {
-      // Catchy Coke-inspired 5-note uplifting festival hook!
       const hook = [72, null, 74, 76, 72, null, 79, null, 76, null, 74, 72, 74, null, 69, 71];
       if (hook[step] !== null) {
         this._playLead(out, this._midiToFreq(hook[step]), time, 0.16, 'sawtooth', 0.32, false);
       }
     } else if (genre === 'HIP HOP') {
-      // Smooth West-Coast / whistle synth & bell lead
       const hook = [76, null, null, 79, 81, null, 79, 76, 72, null, 74, null, 76, null, 71, null];
       if (hook[step] !== null) {
         this._playLead(out, this._midiToFreq(hook[step]), time, 0.24, 'sine', 0.36, true);
       }
+    } else if (genre === 'DISCO FUNK') {
+      // Bright disco brass / string synthesizer hook
+      const hook = [81, null, 79, 76, null, 79, 81, null, 84, null, 81, 79, 76, null, 74, 76];
+      if (hook[step] !== null) {
+        this._playLead(out, this._midiToFreq(hook[step]), time, 0.18, 'sawtooth', 0.3, false);
+      }
+    } else if (genre === 'REGGAETON') {
+      // Syncopated tropical synth-pluck & flute reggaeton motif
+      const hook = [69, null, null, 76, null, 74, 72, null, 72, null, null, 79, null, 76, 74, null];
+      if (hook[step] !== null) {
+        this._playPluck(out, this._midiToFreq(hook[step]), time, 0.22, 0.4, 3400);
+      }
+    } else if (genre === 'LO-FI') {
+      // Dreamy music-box / soft celesta bell melody
+      const swing = step % 2 === 1 ? 0.02 : 0;
+      const hook = [81, null, null, 76, null, null, 79, null, 76, null, 72, null, 74, null, null, null];
+      if (hook[step] !== null) {
+        this._playLead(out, this._midiToFreq(hook[step]), time + swing, 0.38, 'sine', 0.26, true);
+      }
     } else {
-      // COUNTRY: Twangy Telecaster / Banjo pentatonic lick
+      // COUNTRY
       const lick = [69, 72, 74, 76, null, 79, 76, 74, 72, 74, 76, null, 79, 76, 74, 72];
       if (lick[step] !== null) {
         this._playPluck(out, this._midiToFreq(lick[step]), time, 0.19, 0.36, 4400);
@@ -786,20 +1064,16 @@ export class CokeAudioEngine {
 
   _playSequencerStep(step8, time) {
     if (!this.ctx) return;
-    // Melodic 8-step pentatonic groove that harmonizes cleanly over Am-F-C-G
     const notes = [69, 72, 76, 74, 79, 76, 72, 81];
     const octaveShift = this.seqSlider > 0.72 ? 12 : (this.seqSlider < 0.25 ? -12 : 0);
     const freq = this._midiToFreq(notes[step8] + octaveShift);
 
     if (this.seqInstrument === 'guitar') {
-      // Funky electric guitar mute/pluck
       this._playPluck(this.seqFilter, freq, time, 0.19, 0.62, 3800);
       this._playPluck(this.seqFilter, freq * 1.5, time + 0.006, 0.14, 0.28, 3200);
     } else if (this.seqInstrument === 'piano') {
-      // House piano bright dyad stab
       this._playChord(this.seqFilter, [notes[step8], notes[step8] + 7, notes[step8] + 12], time, 0.25, 'triangle', 4200, 0.42, true);
     } else {
-      // Resonant analog acid/arp synth
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'square';
@@ -836,17 +1110,16 @@ export class CokeAudioEngine {
   _buildCokeFxBuffers() {
     const sr = this.ctx.sampleRate;
 
-    // 1. AHH: Refreshing vocal breath formant + Coca-Cola 5-note sonic sparkle!
+    // 1. AHH
     {
       const dur = 1.05;
       const buf = this.ctx.createBuffer(2, Math.floor(sr * dur), sr);
       const L = buf.getChannelData(0);
       const R = buf.getChannelData(1);
-      const chimeFreqs = [587.33, 659.25, 739.99, 587.33, 880.0]; // Uplifting sparkle
+      const chimeFreqs = [587.33, 659.25, 739.99, 587.33, 880.0];
       for (let i = 0; i < buf.length; i++) {
         const t = i / sr;
         const env = Math.sin(Math.min(1, t / 0.08) * Math.PI * 0.5) * Math.exp(-t * 2.4);
-        // Breath formant ("Ahhh" F1=730Hz, F2=1090Hz, F3=2440Hz)
         const white = Math.random() * 2 - 1;
         const vocal = (
           Math.sin(2 * Math.PI * 220 * t) * 0.25 +
@@ -855,7 +1128,6 @@ export class CokeAudioEngine {
           white * 0.16
         ) * env;
 
-        // Add subtle refreshing chime harmonics
         let chime = 0;
         const idx = Math.min(4, Math.floor(t / 0.14));
         const localT = t - idx * 0.14;
@@ -868,7 +1140,7 @@ export class CokeAudioEngine {
       this._storeFxBuffer('ahh', buf);
     }
 
-    // 2. POP: Crisp metallic aluminum soda can tab *CLICK-POP* + pressurized CO2 *PSSSSHH*!
+    // 2. POP
     {
       const dur = 0.75;
       const buf = this.ctx.createBuffer(2, Math.floor(sr * dur), sr);
@@ -876,16 +1148,13 @@ export class CokeAudioEngine {
       const R = buf.getChannelData(1);
       for (let i = 0; i < buf.length; i++) {
         const t = i / sr;
-        // Initial metallic tab lever click at t=0.01s
         const click1 = t < 0.025
           ? (Math.sin(2 * Math.PI * 2900 * t) + Math.sin(2 * Math.PI * 4700 * t)) * Math.exp(-t * 190) * 0.85
           : 0;
-        // Seal break POP at t=0.055s
         const dt = t - 0.055;
         const pop = dt >= 0 && dt < 0.09
           ? (Math.sin(2 * Math.PI * (420 - dt * 2600) * dt) * 0.9 + (Math.random() * 2 - 1) * 0.5) * Math.exp(-dt * 55)
           : 0;
-        // Pressurized hiss release after t=0.065s
         const ht = t - 0.065;
         const hiss = ht >= 0
           ? (Math.random() * 2 - 1) * Math.exp(-ht * 5.2) * 0.42
@@ -897,7 +1166,7 @@ export class CokeAudioEngine {
       this._storeFxBuffer('pop', buf);
     }
 
-    // 3. CLINK: Two iconic glass contour Coca-Cola bottles clinking ("Cheers!")
+    // 3. CLINK
     {
       const dur = 0.85;
       const buf = this.ctx.createBuffer(2, Math.floor(sr * dur), sr);
@@ -915,7 +1184,6 @@ export class CokeAudioEngine {
         let s2 = 0;
         for (const [f, a, decay] of modes) {
           s1 += Math.sin(2 * Math.PI * f * t) * a * Math.exp(-t * decay);
-          // Second micro-bounce glass clink 115ms later slightly higher pitch
           if (t >= 0.115) {
             const t2 = t - 0.115;
             s2 += Math.sin(2 * Math.PI * (f * 1.06) * t2) * a * 0.75 * Math.exp(-t2 * (decay * 0.9));
@@ -927,13 +1195,12 @@ export class CokeAudioEngine {
       this._storeFxBuffer('clink', buf);
     }
 
-    // 4. FIZZ: Ice-cold Coca-Cola pour + sparkling carbonation micro-bubble effervescence!
+    // 4. FIZZ
     {
       const dur = 1.2;
       const buf = this.ctx.createBuffer(2, Math.floor(sr * dur), sr);
       const L = buf.getChannelData(0);
       const R = buf.getChannelData(1);
-      // Pre-seed 160 random tiny bubble pops across duration
       const bubbles = Array.from({ length: 160 }, () => ({
         t0: Math.random() * 1.1,
         freq: 2200 + Math.random() * 5800,
@@ -952,7 +1219,6 @@ export class CokeAudioEngine {
         const len = Math.floor(0.012 * sr);
         for (let k = 0; k < len && startIdx + k < buf.length; k++) {
           const bt = k / sr;
-          // Chirping bubble pop (pitch rises as bubble bursts!)
           const sample = Math.sin(2 * Math.PI * (b.freq + bt * 65000) * bt) * Math.exp(-bt * 320) * b.amp;
           L[startIdx + k] += sample * (1 - b.pan * 0.5);
           R[startIdx + k] += sample * (0.5 + b.pan * 0.5);
@@ -962,9 +1228,7 @@ export class CokeAudioEngine {
     }
   }
 
-  _storeFxBuffer(name, buf) {
-    this.fxBuffers[name] = buf;
-    // Also build reversed buffer for authentic reverse DJ scratch!
+  _createReversedBuffer(buf) {
     const rev = this.ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
     for (let ch = 0; ch < buf.numberOfChannels; ch++) {
       const src = buf.getChannelData(ch);
@@ -973,7 +1237,12 @@ export class CokeAudioEngine {
         dst[i] = src[buf.length - 1 - i];
       }
     }
-    this.fxBuffersRev[name] = rev;
+    return rev;
+  }
+
+  _storeFxBuffer(name, buf) {
+    this.fxBuffers[name] = buf;
+    this.fxBuffersRev[name] = this._createReversedBuffer(buf);
   }
 
   triggerFx(name = this.selectedFx, volume = 0.9, reverse = false) {
@@ -984,7 +1253,6 @@ export class CokeAudioEngine {
 
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    // Pitch reacts subtly to the Remixer LOW-HIGH slider!
     src.playbackRate.value = 0.78 + this.remixerSlider * 0.52;
 
     const gain = this.ctx.createGain();
@@ -997,23 +1265,24 @@ export class CokeAudioEngine {
     if (this.onFxTrigger) this.onFxTrigger(name);
   }
 
-  /**
-   * Real-time DJ vinyl platter scratch sound & tempo nudge
-   * @param {number} angularVel - radians per second (positive = clockwise/FWD, negative = CCW/REV)
-   */
   scratch(angularVel) {
     this.init();
     const now = this.ctx.currentTime;
     const speed = Math.min(3.2, Math.max(0.25, Math.abs(angularVel) * 0.28));
     const isRev = angularVel < 0;
 
-    // Subtle master playback rate warp while scratching
     this.playbackRate = isRev ? Math.max(0.65, 1 - speed * 0.18) : Math.min(1.45, 1 + speed * 0.18);
+    if (this.customTrackSource) {
+      this.customTrackSource.playbackRate.setTargetAtTime(Math.max(0.35, speed), now, 0.015);
+    }
 
-    // Retrigger short grain of selected Coke FX buffer + vinyl friction chirp
     if (now - this.lastScratchTime > 0.055 && Math.abs(angularVel) > 0.45) {
       this.lastScratchTime = now;
-      const buf = isRev ? this.fxBuffersRev[this.selectedFx] : this.fxBuffers[this.selectedFx];
+      // Scrub active custom track slice if loaded, plus subtle Coke FX vinyl chirp!
+      const buf = this.customTrackBuffer
+        ? (isRev ? this.customTrackBufferRev : this.customTrackBuffer)
+        : (isRev ? this.fxBuffersRev[this.selectedFx] : this.fxBuffers[this.selectedFx]);
+
       if (buf) {
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
@@ -1026,8 +1295,10 @@ export class CokeAudioEngine {
 
         src.connect(g);
         g.connect(this.fxBus);
-        const offset = Math.min(buf.duration * 0.4, Math.random() * 0.15);
-        src.start(now, offset, 0.12);
+        const offset = this.customTrackBuffer
+          ? Math.min(buf.duration - 0.15, Math.max(0, this.customTrackOffset))
+          : Math.min(buf.duration * 0.4, Math.random() * 0.15);
+        src.start(now, Math.max(0, offset), 0.12);
       }
     }
   }
@@ -1035,11 +1306,16 @@ export class CokeAudioEngine {
   releaseScratch() {
     this.playbackRate = 1.0;
     this.reverseMode = false;
+    if (this.customTrackSource && this.ctx) {
+      this.customTrackSource.playbackRate.setTargetAtTime(1.0, this.ctx.currentTime, 0.02);
+    }
   }
 
   setNudge(mode) {
     this.init();
     if (!this.isPlaying) this.start();
+    const prevRev = this.reverseMode;
+
     if (mode === 'rev') {
       this.reverseMode = true;
       this.playbackRate = 0.88;
@@ -1051,6 +1327,15 @@ export class CokeAudioEngine {
     } else {
       this.reverseMode = false;
       this.playbackRate = 1.0;
+    }
+
+    if (this.customTrackBuffer && this.isPlaying) {
+      if (prevRev !== this.reverseMode) {
+        this._stopCustomTrackNode(true);
+        this._startCustomTrackNode();
+      } else if (this.customTrackSource) {
+        this.customTrackSource.playbackRate.setTargetAtTime(this.playbackRate, this.ctx.currentTime, 0.02);
+      }
     }
   }
 
@@ -1079,7 +1364,6 @@ export class CokeAudioEngine {
     const rmsL = Math.sqrt(sumL / bufL.length);
     const rmsR = Math.sqrt(sumR / bufR.length);
 
-    // Scale pleasantly into 0..1 LED meter height capped near fader position
     const faderNorm = (stem.db + 24) / 24;
     const lvlL = Math.min(0.98, Math.pow(rmsL * 3.8, 0.65) * (0.35 + faderNorm * 0.7));
     const lvlR = Math.min(0.98, Math.pow(rmsR * 3.8, 0.65) * (0.35 + faderNorm * 0.7));

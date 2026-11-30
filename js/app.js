@@ -10,12 +10,23 @@ const STEM_CONFIG = [
 ];
 
 const GENRE_WORDMARK = {
-  'COUNTRY': '#wordmark-country',
-  'EDM':     '#wordmark-edm',
-  'HIP HOP': '#wordmark-hiphop',
+  'COUNTRY':    '#wordmark-country',
+  'EDM':        '#wordmark-edm',
+  'HIP HOP':    '#wordmark-hiphop',
+  'DISCO FUNK': '#wordmark-discofunk',
+  'REGGAETON':  '#wordmark-reggaeton',
+  'LO-FI':      '#wordmark-lofi',
 };
 
-const GENRE_ORDER = ['COUNTRY', 'EDM', 'HIP HOP'];
+// Ordered so EDM (index 1) sits naturally between COUNTRY (top, index 0) and HIP HOP (bottom, index 2)
+const GENRE_ORDER = ['COUNTRY', 'EDM', 'HIP HOP', 'DISCO FUNK', 'REGGAETON', 'LO-FI'];
+
+const STYLE_PACKS = {
+  classic: ['COUNTRY', 'HIP HOP', 'EDM'],
+  groove:  ['DISCO FUNK', 'REGGAETON', 'LO-FI'],
+};
+
+let activeStylePack = 'classic';
 
 // UI references for fast 60fps loop
 const meterRefs = {};
@@ -25,12 +36,11 @@ let lastPointerAngle = 0;
 let lastPointerTime = 0;
 let fxFlashBoost = 0;
 
-// Rolling waveform envelope buffer for authentic full-width symmetric magma soundwave
+// Rolling waveform envelope buffer for full-width symmetric magma soundwave
 const WAVE_POINTS = 220;
 const waveEnvelope = new Float32Array(WAVE_POINTS);
 const timeDomainBuf = new Uint8Array(1024);
 
-// Seed initial organic studio song waveform silhouette matching the reference photo
 (function seedInitialWaveform() {
   for (let i = 0; i < WAVE_POINTS; i++) {
     const x = i / (WAVE_POINTS - 1);
@@ -45,14 +55,52 @@ const timeDomainBuf = new Uint8Array(1024);
 })();
 
 // ============================================================================
-// 1. TRACK MIXER INITIALIZATION
+// FLOATING LIVE DIGITAL PARAMETER TOOLTIP HUD
+// ============================================================================
+
+let hudHideTimer = null;
+
+function showValueHud(text, anchorOrX, maybeY) {
+  const hud = document.getElementById('value-hud');
+  if (!hud) return;
+
+  let x = 0;
+  let y = 0;
+  if (typeof anchorOrX === 'number' && typeof maybeY === 'number') {
+    x = anchorOrX;
+    y = maybeY;
+  } else if (anchorOrX && anchorOrX.getBoundingClientRect) {
+    const r = anchorOrX.getBoundingClientRect();
+    x = r.left + r.width / 2;
+    y = r.top;
+  } else {
+    x = window.innerWidth / 2;
+    y = 80;
+  }
+
+  const clampedX = Math.max(105, Math.min(window.innerWidth - 105, x));
+  const clampedY = Math.max(48, Math.min(window.innerHeight - 24, y));
+
+  hud.textContent = text;
+  hud.style.left = `${clampedX}px`;
+  hud.style.top = `${clampedY}px`;
+  hud.classList.add('is-visible');
+
+  clearTimeout(hudHideTimer);
+  hudHideTimer = setTimeout(() => {
+    hud.classList.remove('is-visible');
+  }, 950);
+}
+
+// ============================================================================
+// 1. TRACK MIXER, 3D BARREL TUMBLERS, STYLE PACKS & MASHUP BADGE
 // ============================================================================
 
 function getTumblerTriplet(selectedGenre) {
-  // Keeps EDM centered between COUNTRY (top) and HIP HOP (bottom) just like reference photo!
-  if (selectedGenre === 'EDM') return ['COUNTRY', 'EDM', 'HIP HOP'];
-  if (selectedGenre === 'COUNTRY') return ['HIP HOP', 'COUNTRY', 'EDM'];
-  return ['EDM', 'HIP HOP', 'COUNTRY'];
+  const idx = Math.max(0, GENRE_ORDER.indexOf(selectedGenre));
+  const prev = GENRE_ORDER[(idx - 1 + GENRE_ORDER.length) % GENRE_ORDER.length];
+  const next = GENRE_ORDER[(idx + 1) % GENRE_ORDER.length];
+  return [prev, GENRE_ORDER[idx], next];
 }
 
 function buildTrackMixer() {
@@ -82,41 +130,60 @@ function buildTrackMixer() {
       const nextActive = !engine.stems[cfg.key].active;
       engine.setStemActive(cfg.key, nextActive);
       padBtn.classList.toggle('is-active', nextActive);
+      showValueHud(`${cfg.label}: ${nextActive ? 'ON' : 'MUTED'}`, padBtn);
+      syncMasterGenreButtons();
       syncPlayStateUI();
     });
 
-    // 2. 3-Way Barrel Genre Tumbler Switch
+    // 2. 3D Barrel Genre Tumbler Switch with Hover Chevrons & Drum-Roll Animation
     const tumbler = document.createElement('div');
     tumbler.className = 'genre-tumbler';
-    tumbler.title = 'Click or scroll to change stem genre (Country / EDM / Hip Hop)';
+    tumbler.title = 'Click or scroll to spin through all 6 music styles';
 
-    const renderTumbler = () => {
+    const chevUp = document.createElement('span');
+    chevUp.className = 'tumbler-chevron up';
+    chevUp.textContent = '▴';
+    const chevDown = document.createElement('span');
+    chevDown.className = 'tumbler-chevron down';
+    chevDown.textContent = '▾';
+    const drum = document.createElement('div');
+    drum.className = 'tumbler-drum';
+    tumbler.append(chevUp, drum, chevDown);
+
+    const renderTumbler = (rollDir = 0) => {
       const [topG, midG, botG] = getTumblerTriplet(engine.stems[cfg.key].genre);
-      tumbler.innerHTML = `
-        <button type="button" class="tumbler-slot slot-top" data-genre="${topG}" aria-label="${cfg.label} ${topG}">
+      drum.innerHTML = `
+        <button type="button" class="tumbler-slot slot-top" data-genre="${topG}" data-dir="-1" aria-label="${cfg.label} ${topG}">
           <svg><use href="${GENRE_WORDMARK[topG]}" /></svg>
         </button>
-        <button type="button" class="tumbler-slot slot-center" data-genre="${midG}" aria-label="${cfg.label} ${midG} Selected">
+        <button type="button" class="tumbler-slot slot-center" data-genre="${midG}" data-dir="1" aria-label="${cfg.label} ${midG} Selected">
           <svg><use href="${GENRE_WORDMARK[midG]}" /></svg>
         </button>
-        <button type="button" class="tumbler-slot slot-bottom" data-genre="${botG}" aria-label="${cfg.label} ${botG}">
+        <button type="button" class="tumbler-slot slot-bottom" data-genre="${botG}" data-dir="1" aria-label="${cfg.label} ${botG}">
           <svg><use href="${GENRE_WORDMARK[botG]}" /></svg>
         </button>
       `;
+      if (rollDir !== 0) {
+        drum.classList.remove('roll-next', 'roll-prev');
+        void drum.offsetWidth; // Reflow to retrigger 3D animation cleanly
+        drum.classList.add(rollDir > 0 ? 'roll-next' : 'roll-prev');
+      }
     };
-    renderTumbler();
+    renderTumbler(0);
 
     tumbler.addEventListener('click', (e) => {
       const slot = e.target.closest('.tumbler-slot');
       if (!slot) return;
       let targetGenre = slot.dataset.genre;
+      let dir = Number(slot.dataset.dir) || 1;
       if (slot.classList.contains('slot-center')) {
-        // Clicking the active center face cycles smoothly to next genre
         const idx = GENRE_ORDER.indexOf(targetGenre);
         targetGenre = GENRE_ORDER[(idx + 1) % GENRE_ORDER.length];
+        dir = 1;
       }
       engine.setStemGenre(cfg.key, targetGenre);
-      renderTumbler();
+      renderTumbler(dir);
+      showValueHud(`${cfg.label}: ${targetGenre}`, tumbler);
       syncMasterGenreButtons();
       syncPlayStateUI();
     });
@@ -127,7 +194,8 @@ function buildTrackMixer() {
       const dir = e.deltaY > 0 ? 1 : -1;
       const next = GENRE_ORDER[(idx + dir + GENRE_ORDER.length) % GENRE_ORDER.length];
       engine.setStemGenre(cfg.key, next);
-      renderTumbler();
+      renderTumbler(dir);
+      showValueHud(`${cfg.label}: ${next}`, tumbler);
       syncMasterGenreButtons();
       syncPlayStateUI();
     }, { passive: false });
@@ -139,7 +207,6 @@ function buildTrackMixer() {
     const meterAndSlot = document.createElement('div');
     meterAndSlot.className = 'meter-and-slot';
 
-    // Twin "88" peak cells at 0 dB
     const peakRow = document.createElement('div');
     peakRow.className = 'peak-cells-row';
     peakRow.innerHTML = `
@@ -147,7 +214,6 @@ function buildTrackMixer() {
       <div class="peak-eight"><span></span><span></span></div>
     `;
 
-    // Stereo columns (24 segments each, top index 0 = -1dB, bottom index 23 = -24dB)
     const stereoCols = document.createElement('div');
     stereoCols.className = 'stereo-led-columns';
     const colL = document.createElement('div');
@@ -169,13 +235,11 @@ function buildTrackMixer() {
     }
     stereoCols.append(colL, colR);
 
-    // Draggable Horizontal White-Core Fader Cap
     const faderCap = document.createElement('div');
     faderCap.className = 'channel-fader-cap';
 
     meterAndSlot.append(peakRow, stereoCols, faderCap);
 
-    // Right dB Scale (0, -3, -6, -9, -12, -15, -18, -21, -24)
     const dbScale = document.createElement('div');
     dbScale.className = 'db-scale';
     for (const mark of ['0', '-3', '-6', '-9', '-12', '-15', '-18', '-21', '-24']) {
@@ -189,8 +253,7 @@ function buildTrackMixer() {
     container.appendChild(strip);
 
     const positionFaderCap = () => {
-      // Map db in [-24, 0] across the stereoCols height (with 0 aligned near top of stereoCols)
-      const norm = (engine.stems[cfg.key].db + 24) / 24; // 0..1
+      const norm = (engine.stems[cfg.key].db + 24) / 24;
       const topOffsetPx = stereoCols.offsetTop;
       const trackH = stereoCols.clientHeight;
       if (trackH > 0) {
@@ -201,7 +264,6 @@ function buildTrackMixer() {
       }
     };
 
-    // Pointer drag for smooth vertical fader control
     const updateFromPointer = (clientY) => {
       const rect = stereoCols.getBoundingClientRect();
       if (rect.height <= 0) return;
@@ -211,6 +273,10 @@ function buildTrackMixer() {
       if (!engine.isPlaying) engine.start();
       syncPlayStateUI();
       positionFaderCap();
+
+      const capRect = faderCap.getBoundingClientRect();
+      const dbText = db <= -23.8 ? 'MUTED (-24 dB)' : `${db >= -0.05 ? '0.0' : db.toFixed(1)} dB`;
+      showValueHud(`${cfg.label}: ${dbText}`, capRect.left + capRect.width / 2, capRect.top);
     };
 
     faderAssembly.addEventListener('pointerdown', (e) => {
@@ -244,43 +310,103 @@ function buildTrackMixer() {
     }
   });
 
-  // Master Genre Preset Buttons (COUNTRY | HIP HOP | EDM)
-  document.querySelectorAll('.master-genre-btn').forEach((btn) => {
+  renderMasterGenreRow();
+
+  // Top Bar Style Pack Switcher (CLASSIC vs GROOVE)
+  document.querySelectorAll('.pack-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const genre = btn.dataset.masterGenre;
-      engine.setAllGenres(genre);
+      const nextPack = btn.dataset.pack;
+      activeStylePack = nextPack;
+      document.querySelectorAll('.pack-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.pack === nextPack);
+      });
+
+      const packGenres = STYLE_PACKS[nextPack];
+      // Switch all stems to flagship genre of selected pack for instant musical preview!
+      const defaultGenre = nextPack === 'groove' ? 'DISCO FUNK' : 'EDM';
+      engine.setAllGenres(defaultGenre);
       for (const k of Object.keys(meterRefs)) {
-        meterRefs[k].renderTumbler();
+        meterRefs[k].renderTumbler(1);
       }
+      renderMasterGenreRow();
       syncMasterGenreButtons();
       syncPlayStateUI();
+      showValueHud(`STYLE PACK: ${nextPack.toUpperCase()} (${packGenres.join(' • ')})`, btn);
     });
   });
 }
 
+function renderMasterGenreRow() {
+  const row = document.getElementById('master-genre-row');
+  const genres = STYLE_PACKS[activeStylePack];
+  row.innerHTML = genres
+    .map(
+      (g) => `
+      <button class="master-genre-btn" data-master-genre="${g}" type="button" aria-label="All Stems ${g}">
+        <svg class="genre-svg"><use href="${GENRE_WORDMARK[g]}" /></svg>
+      </button>
+    `
+    )
+    .join('');
+
+  row.querySelectorAll('.master-genre-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const genre = btn.dataset.masterGenre;
+      engine.setAllGenres(genre);
+      for (const k of Object.keys(meterRefs)) {
+        meterRefs[k].renderTumbler(1);
+      }
+      syncMasterGenreButtons();
+      syncPlayStateUI();
+      showValueHud(`FULL MIX STYLE: ${genre}`, btn);
+    });
+  });
+
+  syncMasterGenreButtons();
+}
+
 function syncMasterGenreButtons() {
-  const genres = Object.values(engine.stems).map((s) => s.genre);
-  const allSame = genres.every((g) => g === genres[0]) ? genres[0] : null;
+  const activeStems = Object.values(engine.stems).filter((s) => s.active);
+  const pool = activeStems.length > 0 ? activeStems : Object.values(engine.stems);
+  const uniqueGenres = [...new Set(pool.map((s) => s.genre))];
+  const isMashup = uniqueGenres.length > 1;
+  const uniformGenre = uniqueGenres.length === 1 ? uniqueGenres[0] : null;
+
+  const mashupBadge = document.getElementById('mashup-badge');
+  if (mashupBadge) {
+    mashupBadge.hidden = !isMashup;
+  }
+
+  // Auto-switch visible Master Genre Preset Pack if uniform genre belongs to the other pack
+  if (uniformGenre) {
+    const belongsToGroove = STYLE_PACKS.groove.includes(uniformGenre);
+    const targetPack = belongsToGroove ? 'groove' : 'classic';
+    if (targetPack !== activeStylePack) {
+      activeStylePack = targetPack;
+      document.querySelectorAll('.pack-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.pack === activeStylePack);
+      });
+      renderMasterGenreRow();
+      return;
+    }
+  }
+
   document.querySelectorAll('.master-genre-btn').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.masterGenre === allSame);
+    btn.classList.toggle('is-active', btn.dataset.masterGenre === uniformGenre);
   });
 }
 
 // ============================================================================
-// 2. COCA-COLA REMIXER (FX PADS + 60FPS JOG PLATTER + HORIZONTAL SLIDER)
+// 2. COCA-COLA REMIXER + CUSTOM MP3 TURNTABLE UPLOAD / DRAG-AND-DROP
 // ============================================================================
 
 function setupRemixer() {
-  // Build 12 machined radial notches around outer steel bezel
   const bezel = document.getElementById('jog-notches');
   for (let i = 0; i < 12; i++) {
     const notch = document.createElement('div');
     notch.className = 'jog-notch';
-    const deg = i * 30 + 15;
-    notch.style.transform = `rotate(${deg}deg) translateX(790%)`;
     bezel.appendChild(notch);
   }
-  // Responsive positioning of radial notches via percentage radius
   const positionNotches = () => {
     const r = bezel.clientWidth * 0.455;
     bezel.querySelectorAll('.jog-notch').forEach((n, idx) => {
@@ -291,11 +417,10 @@ function setupRemixer() {
   requestAnimationFrame(positionNotches);
   window.addEventListener('resize', positionNotches);
 
-  // FX Sampler Pads (AHH, POP, CLINK, FIZZ)
   const fxPads = document.querySelectorAll('.fx-pad');
   const centerUse = document.getElementById('jog-center-use');
 
-  const selectAndFireFx = (fxName) => {
+  const selectAndFireFx = (fxName, anchorEl) => {
     engine.init();
     if (!engine.isPlaying) engine.start();
     engine.triggerFx(fxName, 0.95);
@@ -310,21 +435,19 @@ function setupRemixer() {
       }
     });
     centerUse.setAttribute('href', `#icon-${fxName}`);
+    if (anchorEl) showValueHud(`COKE FX: ${fxName.toUpperCase()}`, anchorEl);
     syncPlayStateUI();
   };
 
   fxPads.forEach((pad) => {
-    pad.addEventListener('click', () => selectAndFireFx(pad.dataset.fx));
+    pad.addEventListener('click', () => selectAndFireFx(pad.dataset.fx, pad));
   });
 
-  // Center Hub Button re-triggers selected Coke FX
   const centerBtn = document.getElementById('jog-center-btn');
-  centerBtn.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-  });
+  centerBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   centerBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    selectAndFireFx(engine.selectedFx);
+    selectAndFireFx(engine.selectedFx, centerBtn);
   });
 
   // Turntable Scratch Interaction
@@ -366,9 +489,11 @@ function setupRemixer() {
     fxFlashBoost = Math.min(1, Math.abs(angularVel) * 0.12);
 
     engine.scratch(angularVel);
+    const dirLabel = angularVel < 0 ? 'REV' : 'FWD';
+    showValueHud(`SCRATCH: ${engine.playbackRate.toFixed(2)}x ${dirLabel}`, jogWheel);
   });
 
-  const endScratch = (e) => {
+  const endScratch = () => {
     if (!isScratching) return;
     isScratching = false;
     engine.releaseScratch();
@@ -377,9 +502,6 @@ function setupRemixer() {
   jogWheel.addEventListener('pointercancel', endScratch);
 
   // REV (-) and FWD (+) Hold Buttons
-  const btnRev = document.getElementById('btn-rev');
-  const btnFwd = document.getElementById('btn-fwd');
-
   const bindNudge = (btn, mode) => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -387,6 +509,7 @@ function setupRemixer() {
       btn.classList.add('is-active');
       engine.setNudge(mode);
       fxFlashBoost = 0.85;
+      showValueHud(mode === 'rev' ? 'PLATTER: REVERSE SPIN' : 'PLATTER: +1.24x FWD BOOST', btn);
       syncPlayStateUI();
     });
     const release = () => {
@@ -397,13 +520,91 @@ function setupRemixer() {
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
   };
-  bindNudge(btnRev, 'rev');
-  bindNudge(btnFwd, 'fwd');
+  bindNudge(document.getElementById('btn-rev'), 'rev');
+  bindNudge(document.getElementById('btn-fwd'), 'fwd');
 
-  // Horizontal 20-Segment LED Slider (Remixer Filter)
-  setupHorizontalLedSlider('remixer-slider', engine.remixerSlider, (val) => {
+  // Horizontal 20-Segment LED Slider (Remixer DJ Filter)
+  setupHorizontalLedSlider('remixer-slider', engine.remixerSlider, (val, capEl) => {
     engine.init();
     engine.updateRemixerSlider(val);
+    showValueHud(engine.getRemixerFilterReadout(), capEl);
+  });
+
+  // Custom MP3 / WAV File Upload & Drag-and-Drop onto Turntable
+  setupMp3Deck(jogWheel);
+}
+
+function setupMp3Deck(jogWheel) {
+  const fileInput = document.getElementById('mp3-file-input');
+  const loadBtn = document.getElementById('btn-load-mp3');
+  const trackPill = document.getElementById('loaded-track-pill');
+  const trackNameEl = document.getElementById('loaded-track-name');
+  const ejectBtn = document.getElementById('btn-eject-mp3');
+
+  const handleAudioFile = async (file) => {
+    if (!file) return;
+    try {
+      loadBtn.textContent = 'DECODING...';
+      const title = await engine.loadCustomTrack(file);
+      loadBtn.textContent = '+ CHANGE MP3';
+      trackNameEl.textContent = title;
+      trackPill.hidden = false;
+      fxFlashBoost = 1.0;
+      syncPlayStateUI();
+      showValueHud(`DECK LOADED: ${title.toUpperCase()}`, jogWheel);
+    } catch {
+      loadBtn.textContent = '+ LOAD MP3 DECK';
+      showValueHud('UNSUPPORTED AUDIO FILE', loadBtn);
+    }
+  };
+
+  loadBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files[0]) {
+      handleAudioFile(fileInput.files[0]);
+      fileInput.value = '';
+    }
+  });
+
+  ejectBtn.addEventListener('click', () => {
+    engine.ejectCustomTrack();
+    trackPill.hidden = true;
+    loadBtn.textContent = '+ LOAD MP3 DECK';
+    showValueHud('CUSTOM TRACK EJECTED', loadBtn);
+  });
+
+  // Window-wide Drag & Drop onto Console / Turntable
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      dragDepth += 1;
+      document.body.classList.add('is-dragging-file');
+      jogWheel.classList.add('is-dragover');
+    }
+  });
+
+  window.addEventListener('dragover', (e) => {
+    e.preventDefault();
+  });
+
+  window.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) {
+      document.body.classList.remove('is-dragging-file');
+      jogWheel.classList.remove('is-dragover');
+    }
+  });
+
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove('is-dragging-file');
+    jogWheel.classList.remove('is-dragover');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      handleAudioFile(file);
+    }
   });
 }
 
@@ -450,13 +651,13 @@ function setupSequencer() {
     refreshSeqPads();
   };
 
-  // Instrument buttons: GUITAR | PIANO | SYNTH
   const instBtns = document.querySelectorAll('.seq-inst-btn');
   instBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       engine.init();
       engine.seqInstrument = btn.dataset.inst;
       instBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+      showValueHud(`SEQUENCER: ${btn.dataset.inst.toUpperCase()}`, btn);
       if (!engine.isPlaying) {
         engine.start();
         syncPlayStateUI();
@@ -464,10 +665,10 @@ function setupSequencer() {
     });
   });
 
-  // Sequencer Horizontal LED Slider (LOW .. HIGH)
-  setupHorizontalLedSlider('seq-slider', engine.seqSlider, (val) => {
+  setupHorizontalLedSlider('seq-slider', engine.seqSlider, (val, capEl) => {
     engine.init();
     engine.updateSeqSlider(val);
+    showValueHud(engine.getSeqSliderReadout(), capEl);
   });
 
   return refreshSeqPads;
@@ -507,7 +708,7 @@ function setupHorizontalLedSlider(elementId, initialVal, onChange) {
     if (rect.width <= 0) return;
     const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     render(norm);
-    onChange(norm);
+    onChange(norm, cap);
   };
 
   slider.addEventListener('pointerdown', (e) => {
@@ -532,7 +733,6 @@ function setupHorizontalLedSlider(elementId, initialVal, onChange) {
 // ============================================================================
 
 function buildBottleCapSvg(svgEl, uniqueId) {
-  // Generate realistic 21-flute crimped metal crown bottle cap polygon
   const cx = 100;
   const cy = 100;
   const teeth = 21;
@@ -542,7 +742,7 @@ function buildBottleCapSvg(svgEl, uniqueId) {
   const totalSteps = teeth * 4;
   for (let i = 0; i < totalSteps; i++) {
     const a = (i / totalSteps) * Math.PI * 2;
-    const wave = Math.cos(i * (Math.PI / 2)); // +1 crest, -1 valley
+    const wave = Math.cos(i * (Math.PI / 2));
     const r = (outerR + innerCrimpR) * 0.5 + wave * ((outerR - innerCrimpR) * 0.5);
     pts.push(`${(cx + Math.cos(a) * r).toFixed(2)},${(cy + Math.sin(a) * r).toFixed(2)}`);
   }
@@ -563,11 +763,8 @@ function buildBottleCapSvg(svgEl, uniqueId) {
         <stop offset="100%" stop-color="#8f0b05" />
       </linearGradient>
     </defs>
-    <!-- 21-flute outer crimped skirt -->
     <polygon points="${pts.join(' ')}" fill="url(#cap-metal-${uniqueId})" stroke="#490704" stroke-width="2" />
-    <!-- Specular metallic crimp ring -->
     <circle cx="100" cy="100" r="80" fill="none" stroke="rgba(255,195,180,0.42)" stroke-width="2.2" />
-    <!-- Painted red crown cap top face with subtle metallic sheen stripes -->
     <circle cx="100" cy="100" r="76" fill="url(#cap-face-${uniqueId})" stroke="#7c0a05" stroke-width="2" />
     <g opacity="0.14" clip-path="circle(74px at 100px 100px)">
       <rect x="15" y="35" width="170" height="12" transform="rotate(-24 100 100)" fill="#ffffff" />
@@ -575,7 +772,6 @@ function buildBottleCapSvg(svgEl, uniqueId) {
       <rect x="15" y="98" width="170" height="14" transform="rotate(-24 100 100)" fill="#ffffff" />
       <rect x="15" y="132" width="170" height="10" transform="rotate(-24 100 100)" fill="#ffffff" />
     </g>
-    <!-- Iconic White Coca-Cola Script across the cap (oriented so ~0.72 knob tilt matches photo!) -->
     <g color="#ffffff" transform="translate(100,100) rotate(32) translate(-70,-22)">
       <svg width="140" height="44" viewBox="0 0 306 96">
         <use href="#logo-cocacola" />
@@ -587,8 +783,8 @@ function buildBottleCapSvg(svgEl, uniqueId) {
 function buildArcLeds(arcSvg) {
   arcSvg.innerHTML = '';
   const segCount = 15;
-  const startDeg = -212; // ~7:30 clock position
-  const endDeg = 32;     // ~4:30 clock position
+  const startDeg = -212;
+  const endDeg = 32;
   const cx = 110;
   const cy = 116;
   const rInner = 80;
@@ -650,6 +846,7 @@ function setupBottleCapKnob(elementId, initialVal, onChange) {
     dial.setPointerCapture(e.pointerId);
     startY = e.clientY;
     startVal = val;
+    onChange(val, dial);
   });
 
   dial.addEventListener('pointermove', (e) => {
@@ -657,19 +854,19 @@ function setupBottleCapKnob(elementId, initialVal, onChange) {
     const dy = startY - e.clientY;
     const next = Math.max(0, Math.min(1, startVal + dy / 140));
     render(next);
-    onChange(next);
+    onChange(next, dial);
   });
 
   dial.addEventListener('dblclick', () => {
     render(0.5);
-    onChange(0.5);
+    onChange(0.5, dial);
   });
 
   dial.addEventListener('wheel', (e) => {
     e.preventDefault();
     const next = Math.max(0, Math.min(1, val - e.deltaY * 0.0018));
     render(next);
-    onChange(next);
+    onChange(next, dial);
   }, { passive: false });
 
   return render;
@@ -679,14 +876,16 @@ function setupEqualizer() {
   const eqPanel = document.querySelector('.panel-equalizer');
   const stompBtn = document.getElementById('btn-eq-toggle');
 
-  const setBassUI = setupBottleCapKnob('knob-bass', engine.eqBass, (v) => {
+  const setBassUI = setupBottleCapKnob('knob-bass', engine.eqBass, (v, el) => {
     engine.eqBass = v;
     engine.updateEq();
+    showValueHud(engine.getEqReadout('BASS', v), el);
   });
 
-  const setTrebleUI = setupBottleCapKnob('knob-treble', engine.eqTreble, (v) => {
+  const setTrebleUI = setupBottleCapKnob('knob-treble', engine.eqTreble, (v, el) => {
     engine.eqTreble = v;
     engine.updateEq();
+    showValueHud(engine.getEqReadout('TREBLE', v), el);
   });
 
   stompBtn.addEventListener('click', () => {
@@ -696,6 +895,7 @@ function setupEqualizer() {
     stompBtn.classList.toggle('is-on', engine.eqEnabled);
     stompBtn.setAttribute('aria-pressed', String(engine.eqEnabled));
     eqPanel.classList.toggle('eq-bypassed', !engine.eqEnabled);
+    showValueHud(`EQUALIZER: ${engine.eqEnabled ? 'ACTIVE' : 'BYPASSED'}`, stompBtn);
   });
 
   return { setBassUI, setTrebleUI };
@@ -711,10 +911,11 @@ function syncPlayStateUI() {
   if (engine.isRecording) {
     label.textContent = 'RECORDING LIVE STUDIO MIX...';
   } else if (engine.isPlaying) {
-    label.textContent = 'RECORDING  •  LIVE ON AIR (SPACE TO PAUSE)';
+    const deckSuffix = engine.customTrackName ? ` • MP3 DECK` : '';
+    label.textContent = `RECORDING • LIVE ON AIR${deckSuffix} (SPACE TO PAUSE)`;
   } else {
     label.textContent = engine.hasStartedOnce
-      ? 'PAUSED  •  CLICK OR PRESS SPACE TO RESUME'
+      ? 'PAUSED • CLICK OR PRESS SPACE TO RESUME'
       : 'CLICK ANY CONTROL OR PRESS SPACE TO DROP BEAT';
   }
 }
@@ -728,6 +929,7 @@ function setupTransportAndPublish() {
   btnRestart.addEventListener('click', () => {
     engine.restart();
     fxFlashBoost = 0.9;
+    showValueHud('RESTARTED • BAR 1.1', btnRestart);
     syncPlayStateUI();
   });
 
@@ -742,27 +944,27 @@ function setupTransportAndPublish() {
     syncPlayStateUI();
   });
 
-  // Interactive BPM adjustment on click or wheel (cycles / steps between 95 and 145 BPM)
-  const adjustBpm = (delta) => {
+  const adjustBpm = (delta, el) => {
     engine.init();
-    engine.bpm = Math.max(92, Math.min(148, engine.bpm + delta));
+    engine.bpm = Math.max(88, Math.min(152, engine.bpm + delta));
+    showValueHud(`TEMPO: ${engine.bpm} BPM`, el);
   };
   ['bpm-control-left', 'bpm-control-right'].forEach((id) => {
     const el = document.getElementById(id);
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      const presets = [100, 110, 120, 128, 135];
+      const presets = [95, 105, 115, 120, 128, 138];
       const next = presets.find((p) => p > engine.bpm) || presets[0];
       engine.bpm = next;
+      showValueHud(`TEMPO: ${engine.bpm} BPM`, el);
     });
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      adjustBpm(e.deltaY < 0 ? 1 : -1);
+      adjustBpm(e.deltaY < 0 ? 1 : -1, el);
     }, { passive: false });
   });
 
-  // Spacebar Play/Pause + Number keys 1-8 for Sequencer!
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'Space') {
@@ -795,7 +997,7 @@ function setupTransportAndPublish() {
       <div>CHORDS: <span>${engine.stems.chords.active ? engine.stems.chords.genre : 'MUTED'}</span></div>
       <div>MELODY: <span>${engine.stems.melody.active ? engine.stems.melody.genre : 'MUTED'}</span></div>
       <div>SEQUENCER: <span>${engine.seqInstrument.toUpperCase()} [${seqActive}]</span></div>
-      <div>TEMPO &amp; FX: <span>${engine.bpm} BPM • ${engine.selectedFx.toUpperCase()}</span></div>
+      <div>TEMPO &amp; DECK: <span>${engine.bpm} BPM • ${engine.customTrackName || engine.selectedFx.toUpperCase()}</span></div>
     `;
     toastEl.textContent = '';
     modal.hidden = false;
@@ -809,7 +1011,6 @@ function setupTransportAndPublish() {
     if (e.target === modal) modal.hidden = true;
   });
 
-  // Live 8-second audio capture & downloadable audio export
   let recTimer = null;
   btnRecord.addEventListener('click', async () => {
     if (engine.isRecording) {
@@ -830,7 +1031,7 @@ function setupTransportAndPublish() {
     btnRecord.classList.add('is-recording');
     let remaining = 8;
     recLabel.textContent = `STOP RECORDING (${remaining}s)...`;
-    toastEl.textContent = 'Feel free to scratch, trigger FX, or tweak EQ while recording!';
+    toastEl.textContent = 'Scratch, trigger FX, or tweak EQ while recording!';
 
     recTimer = setInterval(async () => {
       remaining -= 1;
@@ -862,7 +1063,6 @@ function setupTransportAndPublish() {
     }
   }
 
-  // Shareable URL Preset Encoder
   btnCopyPreset.addEventListener('click', async () => {
     const preset = {
       b: engine.bpm,
@@ -895,10 +1095,10 @@ function restorePresetFromHash(refreshSeqPads, eqSetters) {
       for (const [k, arr] of Object.entries(p.s)) {
         if (engine.stems[k] && Array.isArray(arr)) {
           engine.stems[k].active = Boolean(arr[0]);
-          engine.stems[k].genre = arr[1] || 'EDM';
+          engine.stems[k].genre = GENRE_WORDMARK[arr[1]] ? arr[1] : 'EDM';
           engine.stems[k].db = typeof arr[2] === 'number' ? arr[2] : -3;
           meterRefs[k]?.padBtn.classList.toggle('is-active', engine.stems[k].active);
-          meterRefs[k]?.renderTumbler();
+          meterRefs[k]?.renderTumbler(0);
           meterRefs[k]?.positionFaderCap();
         }
       }
@@ -928,7 +1128,7 @@ function restorePresetFromHash(refreshSeqPads, eqSetters) {
 }
 
 // ============================================================================
-// 6. 60FPS HARDWARE ANIMATION LOOP (PLATTER, LED VU METERS, WAVEFORM, TIMECODE)
+// 6. 60FPS HARDWARE ANIMATION LOOP
 // ============================================================================
 
 function startRenderLoop() {
@@ -950,17 +1150,14 @@ function startRenderLoop() {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
 
-    // 1. Advance turntable platter angle when playing and not manually held
     if (engine.isPlaying && !isScratching) {
       const dir = engine.reverseMode ? -1 : 1;
       jogAngle += dir * dt * 2.1 * engine.playbackRate;
     }
     fxFlashBoost = Math.max(0, fxFlashBoost - dt * 2.4);
 
-    // 2. Render Turntable Platter Canvas
     renderJogPlatter(jogCtx, jogCanvas.width, jogCanvas.height, jogAngle, fxFlashBoost);
 
-    // 3. Update 4 Stereo 24-Segment LED Channel Meters
     const showIdleSnapshot = !engine.hasStartedOnce && !engine.isPlaying;
     for (const cfg of STEM_CONFIG) {
       const ref = meterRefs[cfg.key];
@@ -977,22 +1174,17 @@ function startRenderLoop() {
         litR = Math.round(right * 24);
       }
 
-      // Segment index 0 is top (-1dB), index 23 is bottom (-24dB)
       for (let i = 0; i < 24; i++) {
-        const fromBottom = 24 - i; // 1..24
+        const fromBottom = 24 - i;
         const tier = fromBottom <= 9 ? 'lit-low' : fromBottom <= 15 ? 'lit-mid' : 'lit-high';
-
-        const sL = ref.segsL[i];
-        const sR = ref.segsR[i];
-        sL.className = fromBottom <= litL ? `led-seg ${tier}` : 'led-seg';
-        sR.className = fromBottom <= litR ? `led-seg ${tier}` : 'led-seg';
+        ref.segsL[i].className = fromBottom <= litL ? `led-seg ${tier}` : 'led-seg';
+        ref.segsR[i].className = fromBottom <= litR ? `led-seg ${tier}` : 'led-seg';
       }
 
       ref.peaks[0].classList.toggle('is-lit', litL >= 23);
       ref.peaks[1].classList.toggle('is-lit', litR >= 23);
     }
 
-    // 4. Update Transport Digital Readouts (Left & Right mirrored)
     const td = engine.getTransportDisplay();
     beatL.textContent = td.beat;
     bpmL.textContent = td.bpm;
@@ -1001,7 +1193,6 @@ function startRenderLoop() {
     bpmR.textContent = td.bpm;
     timeR.textContent = td.time;
 
-    // 5. Render Symmetrical Magma-Red Waveform
     renderMasterWaveform(waveCtx, waveCanvas.width, waveCanvas.height, now);
 
     requestAnimationFrame(frame);
@@ -1017,7 +1208,6 @@ function renderJogPlatter(ctx, w, h, angle, flash) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Base metallic recessed disc
   const discGrad = ctx.createRadialGradient(cx, cy, rMax * 0.15, cx, cy, rMax);
   discGrad.addColorStop(0, '#5a1e1a');
   discGrad.addColorStop(0.55, '#3b2424');
@@ -1029,7 +1219,6 @@ function renderJogPlatter(ctx, w, h, angle, flash) {
   ctx.fillStyle = discGrad;
   ctx.fill();
 
-  // Anisotropic metallic sheen cone (rotates subtly with platter)
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle * 0.35);
@@ -1045,7 +1234,6 @@ function renderJogPlatter(ctx, w, h, angle, flash) {
   ctx.fill();
   ctx.restore();
 
-  // Concentric rings of perforated platter strobe dots (matches crop_center.png!)
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
@@ -1064,7 +1252,6 @@ function renderJogPlatter(ctx, w, h, angle, flash) {
   }
   ctx.restore();
 
-  // Outer Halo Ring of 64 Blazing Neon Red-Orange SMD LEDs
   const outerRingR = rMax * 0.945;
   ctx.save();
   ctx.beginPath();
@@ -1087,13 +1274,12 @@ function renderJogPlatter(ctx, w, h, angle, flash) {
     ctx.translate(lx, ly);
     ctx.rotate(a);
     ctx.fillStyle = chase > 0.9
-      ? `rgba(255, 195, 150, ${0.95})`
+      ? 'rgba(255, 195, 150, 0.95)'
       : `rgba(255, 62, 18, ${0.82 * chase + flash * 0.18})`;
     ctx.fillRect(-3.6, -4.4, 7.2, 8.8);
     ctx.restore();
   }
 
-  // Inner Halo Ring of 28 Neon Red-Orange SMD LEDs surrounding center cap
   const innerRingR = rMax * 0.34;
   ctx.save();
   ctx.beginPath();
@@ -1123,20 +1309,17 @@ function renderMasterWaveform(ctx, w, h, now) {
 
   if (engine.isPlaying && engine.ctx) {
     engine.getMasterWaveform(timeDomainBuf);
-    // Compute instantaneous peak energy & push into rolling envelope + live ripple
     let peak = 0;
     for (let i = 0; i < timeDomainBuf.length; i++) {
       const v = Math.abs(timeDomainBuf[i] - 128) / 128;
       if (v > peak) peak = v;
     }
-    // Shift rolling wave left and push new audio peak on right
     for (let i = 0; i < WAVE_POINTS - 1; i++) {
       waveEnvelope[i] = waveEnvelope[i + 1];
     }
     waveEnvelope[WAVE_POINTS - 1] = Math.min(0.96, Math.max(0.06, peak * 1.35));
   }
 
-  // Draw outer crimson glow layer
   ctx.save();
   ctx.shadowColor = '#ff2200';
   ctx.shadowBlur = 12;
@@ -1145,7 +1328,6 @@ function renderMasterWaveform(ctx, w, h, now) {
   ctx.fill();
   ctx.restore();
 
-  // Draw inner hot orange-gold magma core matching bottom bar of reference photo!
   drawSymmetricWavePath(ctx, w, midY, h * 0.24, now, 0.65);
   const coreGrad = ctx.createLinearGradient(0, midY - h * 0.25, 0, midY + h * 0.25);
   coreGrad.addColorStop(0, '#ff4800');
@@ -1154,7 +1336,6 @@ function renderMasterWaveform(ctx, w, h, now) {
   ctx.fillStyle = coreGrad;
   ctx.fill();
 
-  // Crisp center horizon filament line
   ctx.beginPath();
   ctx.moveTo(0, midY);
   ctx.lineTo(w, midY);

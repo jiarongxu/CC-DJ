@@ -1,0 +1,1433 @@
+// ==========================================================================
+// COCA-COLA REMIXER — SKEUOMORPHIC HARDWARE CONSOLE (LESS)
+// Modeled faithfully after the Coca-Cola Studio Remixer Touchscreen Kiosk
+// ==========================================================================
+
+@import "_variables.less";
+@import "_mixins.less";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 0%, #2b0c14 0%, #0d0d10 58%, #060608 100%);
+  color: @text-silver;
+  font-family: @font-ui;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(4px, 0.9vh, 12px) clamp(8px, 1.4vw, 22px);
+  gap: clamp(4px, 0.7vh, 10px);
+
+  &.is-playing {
+    .booth-chevrons {
+      color: rgba(255, 85, 95, 0.85);
+      text-shadow: 0 0 12px rgba(255, 35, 35, 0.8);
+    }
+
+    .rec-dot {
+      background: #ff2a1f;
+      box-shadow: 0 0 10px #ff2a1f, 0 0 18px #ff0000;
+      animation: pulse-rec 1.2s infinite alternate;
+    }
+
+    .recording-sign {
+      border-color: rgba(255, 65, 75, 0.75);
+      color: #fff2f2;
+      box-shadow: 0 0 24px rgba(255, 24, 24, 0.42), inset 0 0 12px rgba(255, 35, 35, 0.22);
+    }
+  }
+}
+
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+// ==========================================================================
+// TOP STUDIO BOOTH NEON HEADER (">> [ RECORDING ] <<")
+// ==========================================================================
+
+.booth-topbar {
+  .flex-center();
+  gap: 18px;
+  height: clamp(24px, 3.2vh, 34px);
+  flex-shrink: 0;
+}
+
+.booth-chevrons {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: rgba(255, 70, 95, 0.35);
+  text-shadow: 0 0 8px rgba(255, 35, 55, 0.3);
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+
+.recording-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 16px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 95, 110, 0.35);
+  background: rgba(28, 10, 14, 0.75);
+  color: rgba(255, 195, 200, 0.88);
+  font-size: clamp(10px, 1.15vh, 12px);
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  cursor: pointer;
+  box-shadow: 0 0 16px fade(@coke-red, 15%), inset 0 0 10px fade(@coke-red, 10%);
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: rgba(255, 95, 110, 0.78);
+    color: #ffffff;
+    box-shadow: 0 0 22px fade(@coke-red, 40%);
+  }
+}
+
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7a2c31;
+  transition: all 0.2s ease;
+}
+
+@keyframes pulse-rec {
+  from {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+// ==========================================================================
+// OUTER KIOSK BEZEL & BRUSHED ANODIZED METAL CHASSIS
+// ==========================================================================
+
+.kiosk-bezel {
+  width: ~"min(100%, calc((100vh - 52px) * 1.48))";
+  max-width: 1560px;
+  height: ~"calc(100vh - 52px)";
+  max-height: 1020px;
+  padding: clamp(6px, 0.9vh, 13px);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1b1c20 0%, #0b0c0e 50%, #17181c 100%);
+  box-shadow:
+    0 24px 65px rgba(0, 0, 0, 0.92),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 2px #070809;
+  display: flex;
+}
+
+.console-chassis {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) clamp(68px, 11.4vh, 96px);
+  gap: clamp(5px, 0.7vh, 8px);
+  padding: clamp(6px, 0.8vh, 10px);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 36, 18, 0.14) 0%, rgba(255, 28, 12, 0.04) 36%, transparent 66%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 1px,
+      rgba(0, 0, 0, 0.022) 1px,
+      rgba(0, 0, 0, 0.022) 2px
+    ),
+    linear-gradient(165deg, #3c4046 0%, #2a2d32 45%, #222428 100%);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+}
+
+.deck-upper {
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr 1.02fr;
+  gap: clamp(5px, 0.65vw, 9px);
+  min-height: 0;
+}
+
+.right-column-stack {
+  display: grid;
+  grid-template-rows: 1.08fr 0.92fr;
+  gap: clamp(5px, 0.7vh, 8px);
+  min-height: 0;
+}
+
+// ==========================================================================
+// MODULAR BOLTED FACEPLATES & SCREWS
+// ==========================================================================
+
+.panel {
+  position: relative;
+  .brushed-panel-surface();
+  padding: clamp(8px, 1.2vh, 14px) clamp(10px, 1.2vw, 18px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.screw {
+  position: absolute;
+  width: clamp(11px, 1.4vh, 15px);
+  height: clamp(11px, 1.4vh, 15px);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.75));
+
+  &.tl { top: 6px; left: 7px; transform: rotate(18deg); }
+  &.tr { top: 6px; right: 7px; transform: rotate(-32deg); }
+  &.bl { bottom: 6px; left: 7px; transform: rotate(44deg); }
+  &.br { bottom: 6px; right: 7px; transform: rotate(-12deg); }
+}
+
+.panel-header {
+  .flex-center();
+  gap: 10px;
+  padding: 0 18px;
+  margin-bottom: clamp(6px, 1vh, 12px);
+  flex-shrink: 0;
+
+  .header-line {
+    flex: 1;
+    height: 1.5px;
+    background: linear-gradient(90deg, rgba(215, 222, 230, 0.28), rgba(225, 232, 240, 0.78), rgba(215, 222, 230, 0.28));
+  }
+
+  .header-title {
+    margin: 0;
+    font-size: clamp(9.5px, 1.15vh, 12.5px);
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    color: #dfe5ec;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+}
+
+.coke-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coke-header-logo {
+  width: clamp(58px, 6.8vh, 76px);
+  height: clamp(18px, 2.2vh, 24px);
+  color: #f4f7fa;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75));
+  margin-top: -2px;
+}
+
+// ==========================================================================
+// SHARED SILICONE ILLUMINATED PADS (TRACK MIXER + REMIXER FX)
+// ==========================================================================
+
+.pad-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(3px, 0.55vh, 6px);
+}
+
+.silicone-pad {
+  --pad-cutout: #eaeef2;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 0.94;
+  max-width: clamp(58px, 8.8vh, 92px);
+  border-radius: clamp(9px, 1.2vh, 13px);
+  border: 2px solid #f2f5f8;
+  background: radial-gradient(circle at 50% 45%, #f7f9fb 0%, #e4e9ee 68%, #cfd6dd 100%);
+  color: #e62325;
+  cursor: pointer;
+  .flex-center();
+  padding: 12%;
+  box-shadow:
+    0 4px 9px rgba(0, 0, 0, 0.65),
+    inset 0 1px 2px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.18);
+  transition: transform 0.08s ease, box-shadow 0.16s ease, background 0.16s ease, color 0.16s ease;
+
+  .icon-cutout {
+    fill: #e8edf2;
+  }
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(1px) scale(0.97);
+  }
+
+  &.is-active {
+    --pad-cutout: #ef2a2d;
+    border-color: #ff8e92;
+    background: radial-gradient(circle at 50% 48%, #ff7c7c 0%, #f52d2a 55%, #de1c1f 85%, #ff656a 100%);
+    color: #ffffff;
+    .red-led-glow(#ff2626, 18px);
+
+    .icon-cutout {
+      fill: #ef2a2d;
+    }
+  }
+
+  &.flash-hit {
+    box-shadow:
+      0 0 28px rgba(255, 90, 75, 0.95),
+      inset 0 0 18px rgba(255, 255, 255, 0.9);
+  }
+}
+
+.pad-icon {
+  width: 84%;
+  height: 84%;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22));
+}
+
+.pad-label {
+  font-size: clamp(8.5px, 1.02vh, 11px);
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  color: @text-silver;
+  text-transform: uppercase;
+}
+
+// ==========================================================================
+// PANEL 1: TRACK MIXER (4 CHANNEL STRIPS + BARREL TUMBLERS + STEREO FADERS)
+// ==========================================================================
+
+.panel-track-mixer {
+  justify-content: space-between;
+}
+
+.mixer-strips {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 0.75vw, 12px);
+  min-height: 0;
+  padding: 0 2px;
+}
+
+.channel-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  gap: clamp(5px, 0.8vh, 9px);
+
+  .pad-unit {
+    width: 100%;
+  }
+}
+
+.genre-tumbler {
+  position: relative;
+  width: 100%;
+  height: clamp(62px, 9.8vh, 88px);
+  border-radius: 7px;
+  border: 1.5px solid rgba(196, 204, 214, 0.58);
+  background:
+    linear-gradient(180deg,
+      #141618 0%,
+      #3a3e44 18%,
+      #2c3035 48%,
+      #34383e 80%,
+      #101214 100%
+    );
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.72),
+    inset 0 10px 12px rgba(0, 0, 0, 0.65),
+    inset 0 -10px 12px rgba(0, 0, 0, 0.72),
+    inset 2px 0 2px rgba(255, 255, 255, 0.16),
+    inset -2px 0 2px rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 14%;
+    bottom: 10%;
+    width: 2px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    pointer-events: none;
+  }
+
+  &::before { left: 3px; }
+  &::after  { right: 3px; }
+}
+
+.tumbler-slot {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  .flex-center();
+  cursor: pointer;
+  transition: transform 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+
+  svg {
+    width: 82%;
+    height: clamp(13px, 1.9vh, 18px);
+  }
+
+  &.slot-top {
+    color: #d6dde5;
+    opacity: 0.88;
+    transform: perspective(90px) rotateX(28deg) scale(0.9);
+  }
+
+  &.slot-center {
+    color: #ff2c16;
+    filter: drop-shadow(0 0 6px rgba(255, 42, 20, 0.72));
+    transform: scale(1.03);
+
+    svg {
+      height: clamp(16px, 2.35vh, 22px);
+    }
+  }
+
+  &.slot-bottom {
+    color: #cdd5de;
+    opacity: 0.82;
+    transform: perspective(90px) rotateX(-30deg) scale(0.88);
+  }
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.fader-assembly {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  padding: 2px 2px 4px 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.meter-and-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.peak-cells-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  height: clamp(15px, 2.2vh, 21px);
+  margin-bottom: 4px;
+  padding: 0 3px;
+  flex-shrink: 0;
+}
+
+.peak-eight {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 2px;
+  background: #1b1d20;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+
+  span {
+    flex: 1;
+    border-radius: 1px;
+    background: #2a2d31;
+    transition: background 0.08s ease, box-shadow 0.08s ease;
+  }
+
+  &.is-lit span {
+    background: #ff7e88;
+    box-shadow: 0 0 6px #ff404c;
+  }
+}
+
+.stereo-led-columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 3px;
+  .recessed-led-housing(3px);
+  background: @well-dark;
+  min-height: 0;
+}
+
+.led-col {
+  display: grid;
+  grid-template-rows: repeat(24, 1fr);
+  gap: 2px;
+  min-height: 0;
+}
+
+.led-seg {
+  border-radius: 1px;
+  background: @slot-unlit;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.55);
+
+  &.lit-low {
+    background: linear-gradient(90deg, #ff2200, #ff3d14);
+    box-shadow: 0 0 5px rgba(255, 42, 8, 0.72);
+  }
+
+  &.lit-mid {
+    background: linear-gradient(90deg, #ff393c, #ff565b);
+    box-shadow: 0 0 6px rgba(255, 68, 76, 0.75);
+  }
+
+  &.lit-high {
+    background: linear-gradient(90deg, #ff6d7a, #ff8f99);
+    box-shadow: 0 0 7px rgba(255, 118, 132, 0.82);
+  }
+}
+
+.channel-fader-cap {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  height: clamp(14px, 2vh, 19px);
+  transform: translateY(-50%);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #646a72 0%, #3a3f45 24%, #2e3237 78%, #555b63 100%);
+  border: 1px solid rgba(215, 222, 230, 0.52);
+  box-shadow:
+    0 5px 10px rgba(0, 0, 0, 0.82),
+    0 0 10px rgba(255, 255, 255, 0.16);
+  .flex-center();
+  padding: 0 4px;
+  z-index: 4;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    width: 100%;
+    height: 46%;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #ffffff 0%, #eaf0f6 100%);
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+  }
+}
+
+.db-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2px 0 3px 0;
+  font-size: clamp(7.5px, 0.92vh, 9.5px);
+  font-weight: 700;
+  color: #cfd6de;
+  text-align: right;
+  line-height: 1;
+  min-width: 17px;
+}
+
+.master-genre-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(8px, 0.9vw, 14px);
+  margin-top: clamp(6px, 0.9vh, 10px);
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.master-genre-btn {
+  height: clamp(28px, 3.9vh, 38px);
+  .dark-hardware-btn(8px);
+  .flex-center();
+  padding: 4px 10px;
+
+  .genre-svg {
+    width: 86%;
+    height: 76%;
+  }
+
+  &:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
+  &.is-active {
+    border-color: @text-bright;
+    background: linear-gradient(180deg, #3e4349 0%, #26292e 100%);
+    color: #ffffff;
+    box-shadow:
+      0 3px 8px rgba(0, 0, 0, 0.7),
+      0 0 12px rgba(255, 255, 255, 0.14),
+      inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  }
+}
+
+// ==========================================================================
+// PANEL 2: Coca-Cola REMIXER (FX PADS + GIANT JOG WHEEL + SLIDER)
+// ==========================================================================
+
+.panel-remixer {
+  justify-content: space-between;
+  background:
+    radial-gradient(circle at 50% 54%, rgba(255, 42, 16, 0.22) 0%, rgba(255, 25, 10, 0.05) 52%, transparent 74%),
+    linear-gradient(180deg, @panel-metal-top 0%, rgba(39, 41, 46, 0.86) 60%, rgba(32, 34, 38, 0.92) 100%);
+}
+
+.fx-pads-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(8px, 0.9vw, 14px);
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+.jog-section {
+  position: relative;
+  flex: 1;
+  .flex-center();
+  min-height: 0;
+  padding: clamp(4px, 0.8vh, 10px) 0;
+}
+
+.jog-assembly {
+  position: relative;
+  height: ~"min(100%, 40vw)";
+  aspect-ratio: 1 / 1;
+  max-height: clamp(200px, 41vh, 360px);
+  border-radius: 50%;
+  .flex-center();
+  cursor: grab;
+  touch-action: none;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.82),
+    0 0 42px rgba(255, 36, 12, 0.28);
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.jog-outer-bezel {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(18, 20, 22, 0.95);
+  background: conic-gradient(
+    from 25deg,
+    #4c5056 0deg,
+    #9aa1aa 35deg,
+    #383b40 80deg,
+    #7e858e 130deg,
+    #2d3035 185deg,
+    #a2a9b2 225deg,
+    #3a3d43 280deg,
+    #828890 325deg,
+    #4c5056 360deg
+  );
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.35),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.75);
+}
+
+.jog-notch {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5.5%;
+  height: 3.4%;
+  margin-left: -2.75%;
+  margin-top: -1.7%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2b2e33, #5a6068);
+  border: 1px solid rgba(20, 22, 25, 0.75);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+#jog-canvas {
+  position: relative;
+  width: 84%;
+  height: 84%;
+  border-radius: 50%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.jog-center-btn {
+  position: absolute;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: radial-gradient(circle, #c8d0d8 0%, #666c74 52%, #2b2e33 78%, #8e969f 100%);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.8),
+    0 0 18px rgba(255, 42, 16, 0.75),
+    inset 0 2px 3px rgba(255, 255, 255, 0.75);
+  .flex-center();
+  cursor: pointer;
+  z-index: 4;
+  transition: transform 0.08s ease;
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+.jog-center-core {
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 235, 235, 0.82);
+  background:
+    radial-gradient(circle, rgba(255, 95, 70, 0.95) 0%, rgba(226, 26, 18, 0.96) 72%, rgba(155, 12, 8, 1) 100%);
+  box-shadow: inset 0 0 10px rgba(255, 210, 200, 0.55);
+  .flex-center();
+  color: #ffffff;
+  --pad-cutout: #e21a12;
+}
+
+.jog-center-icon {
+  width: 68%;
+  height: 68%;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.75));
+}
+
+.jog-nudge {
+  position: absolute;
+  bottom: 7%;
+  background: transparent;
+  border: none;
+  color: #d9e0e7;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 8px;
+  opacity: 0.9;
+  transition: color 0.15s ease, transform 0.12s ease, filter 0.15s ease;
+  z-index: 3;
+
+  &:hover,
+  &.is-active {
+    color: #ff4733;
+    filter: drop-shadow(0 0 8px rgba(255, 50, 25, 0.85));
+    opacity: 1;
+  }
+
+  &.nudge-rev { left: 10%; }
+  &.nudge-fwd { right: 10%; }
+
+  .nudge-arrow {
+    width: clamp(36px, 4.4vw, 54px);
+    height: clamp(22px, 2.8vh, 32px);
+  }
+
+  .nudge-sign {
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    margin-top: -6px;
+  }
+
+  .nudge-text {
+    font-size: clamp(8.5px, 1vh, 10.5px);
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+}
+
+// ==========================================================================
+// HORIZONTAL 20-SEGMENT LED SLIDERS (REMIXER & SEQUENCER)
+// ==========================================================================
+
+.horiz-slider-row {
+  .flex-center();
+  gap: 12px;
+  padding: 2px 12px;
+  flex-shrink: 0;
+}
+
+.slider-end-label {
+  font-size: clamp(8.5px, 1.02vh, 11px);
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #d6dde5;
+  min-width: 34px;
+  text-align: center;
+}
+
+.horiz-led-slider {
+  position: relative;
+  flex: 1;
+  max-width: 290px;
+  height: clamp(22px, 3vh, 30px);
+  padding: 4px 6px;
+  .recessed-led-housing(4px);
+  border: 1.5px solid rgba(130, 138, 148, 0.36);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.horiz-led-cells {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 2px;
+}
+
+.horiz-led-cell {
+  border-radius: 1px;
+  background: #2b2e33;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+
+  &.is-lit {
+    background: linear-gradient(180deg, #ff6c58 0%, #ff2b0e 55%, #d91804 100%);
+    box-shadow: 0 0 6px rgba(255, 48, 18, 0.8);
+  }
+}
+
+.horiz-fader-cap {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: clamp(13px, 1.6vw, 17px);
+  transform: translateX(-50%);
+  border-radius: 5px;
+  background: linear-gradient(90deg, #5d636b 0%, #eef3f8 42%, #ffffff 50%, #9ca4ae 72%, #444950 100%);
+  border: 1px solid #23262a;
+  box-shadow:
+    0 4px 9px rgba(0, 0, 0, 0.85),
+    0 0 8px rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+// ==========================================================================
+// PANEL 3: 8-STEP SEQUENCER
+// ==========================================================================
+
+.panel-sequencer {
+  justify-content: space-between;
+}
+
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  column-gap: clamp(8px, 1vw, 14px);
+  row-gap: clamp(8px, 1.1vh, 13px);
+  padding: 4px 10px;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+}
+
+.seq-pad {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-height: clamp(56px, 10.5vh, 92px);
+  border-radius: clamp(8px, 1.1vh, 12px);
+  border: 2px solid #e7ecf0;
+  background: linear-gradient(145deg, #eaedf0 0%, #d5dade 100%);
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 2px rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  transition: transform 0.07s ease, box-shadow 0.12s ease, background 0.12s ease;
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  .seq-pad-num {
+    position: absolute;
+    left: 8px;
+    bottom: 5px;
+    font-size: clamp(9px, 1.15vh, 12px);
+    font-weight: 700;
+    color: #9ea5ad;
+  }
+
+  &.is-on {
+    border-color: #ff9fa3;
+    background: radial-gradient(circle at 50% 48%, #ffa6a8 0%, #f33235 58%, #df1d21 88%, #ff7b80 100%);
+    .red-led-glow(#ff2a2e, 16px);
+
+    .seq-pad-num {
+      color: rgba(255, 255, 255, 0.92);
+    }
+  }
+
+  &.is-playhead {
+    border-color: #ffffff;
+    background:
+      repeating-linear-gradient(
+        28deg,
+        rgba(230, 242, 250, 0.35) 0px,
+        rgba(230, 242, 250, 0.35) 3px,
+        rgba(255, 255, 255, 0.95) 3px,
+        rgba(255, 255, 255, 0.95) 6px
+      ),
+      radial-gradient(circle, #ffffff 0%, #eef7ff 80%, #ffffff 100%);
+    box-shadow:
+      0 0 24px rgba(255, 255, 255, 0.9),
+      0 0 42px rgba(220, 240, 255, 0.48),
+      inset 0 0 12px #ffffff;
+
+    .seq-pad-num {
+      color: #bcc5ce;
+    }
+  }
+}
+
+.seq-inst-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(8px, 0.9vw, 14px);
+  padding: 4px 12px;
+  flex-shrink: 0;
+}
+
+.seq-inst-btn {
+  height: clamp(24px, 3.2vh, 32px);
+  .dark-hardware-btn(7px);
+  font-size: clamp(9px, 1.08vh, 11.5px);
+  font-weight: 700;
+  letter-spacing: 1.1px;
+
+  &:hover {
+    color: #ffffff;
+    border-color: #e2e8f0;
+  }
+
+  &.is-active {
+    border-color: @coke-red-hot;
+    color: @coke-red-hot;
+    text-shadow: 0 0 8px fade(@coke-red-hot, 65%);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.65),
+      0 0 12px fade(@coke-red-hot, 32%),
+      inset 0 0 8px fade(@coke-red-hot, 14%);
+  }
+}
+
+// ==========================================================================
+// PANEL 4: EQUALIZER (21-CRIMP COCA-COLA BOTTLE CAP KNOBS + STOMP SWITCH)
+// ==========================================================================
+
+.panel-equalizer {
+  justify-content: space-between;
+
+  &.eq-bypassed {
+    .arc-seg.is-lit {
+      fill: rgba(190, 70, 60, 0.35);
+      filter: none;
+    }
+  }
+}
+
+.eq-controls-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  min-height: 0;
+  padding: 0 8px;
+  gap: 4px;
+}
+
+.bottlecap-unit {
+  .flex-center();
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.bottlecap-dial {
+  position: relative;
+  width: ~"min(100%, 19.5vh)";
+  aspect-ratio: 1 / 1;
+  max-width: 180px;
+  .flex-center();
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.knob-led-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arc-seg {
+  fill: rgba(132, 139, 148, 0.42);
+  transition: fill 0.08s ease, filter 0.08s ease;
+
+  &.is-lit {
+    fill: @led-orange-red;
+    filter: drop-shadow(0 0 4px rgba(255, 48, 16, 0.9));
+  }
+}
+
+.bottlecap-well {
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1c1e22 55%, #0d0e10 100%);
+  border: 2px solid #131518;
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.85),
+    inset 0 4px 10px rgba(0, 0, 0, 0.95);
+  .flex-center();
+  margin-top: 5.5%;
+}
+
+.bottlecap-rotor {
+  width: 92%;
+  height: 92%;
+  .flex-center();
+  will-change: transform;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.78));
+}
+
+.bottlecap-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.eq-label {
+  font-size: clamp(9px, 1.08vh, 11.5px);
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  color: #dce3eb;
+  margin-top: -2px;
+}
+
+.eq-power-unit {
+  align-self: end;
+  margin-bottom: clamp(4px, 0.8vh, 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.eq-power-label {
+  font-size: clamp(8.5px, 1vh, 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: #dce3eb;
+}
+
+.eq-stomp-btn {
+  width: clamp(32px, 4.4vh, 42px);
+  height: clamp(32px, 4.4vh, 42px);
+  border-radius: 50%;
+  border: 2px solid #c9d2dc;
+  background: radial-gradient(circle, #432224 0%, #1d1a1c 72%, #111214 100%);
+  box-shadow:
+    0 4px 9px rgba(0, 0, 0, 0.8),
+    inset 0 2px 5px rgba(0, 0, 0, 0.85);
+  .flex-center();
+  cursor: pointer;
+  padding: 0;
+
+  .stomp-led {
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: #4e1f21;
+    border: 1px solid rgba(255, 200, 200, 0.25);
+    transition: all 0.16s ease;
+  }
+
+  &.is-on .stomp-led {
+    background: radial-gradient(circle, #ffffff 0%, #ff6f5e 42%, #ff1e0a 100%);
+    box-shadow:
+      0 0 10px #ff2b14,
+      0 0 20px rgba(255, 38, 16, 0.85);
+  }
+}
+
+// ==========================================================================
+// PANEL 5: BOTTOM MASTER TIMELINE & WAVEFORM TRANSPORT BAR
+// ==========================================================================
+
+.panel-transport {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 1.5vw, 24px);
+  padding: clamp(8px, 1.1vh, 12px) clamp(22px, 2.2vw, 34px);
+}
+
+.transport-pill-btn {
+  height: clamp(28px, 4vh, 38px);
+  min-width: clamp(84px, 7.6vw, 114px);
+  border-radius: 8px;
+  font-size: clamp(10px, 1.15vh, 12.5px);
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  flex-shrink: 0;
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  &.btn-restart {
+    border: 1.5px solid #ffffff;
+    background: linear-gradient(180deg, #f8fafc 0%, #dfe5ec 100%);
+    color: #5b626a;
+    box-shadow:
+      0 3px 8px rgba(0, 0, 0, 0.6),
+      0 0 10px rgba(255, 255, 255, 0.22);
+
+    &:hover {
+      filter: brightness(1.05);
+    }
+  }
+
+  &.btn-publish {
+    border: 1.5px solid #cfd6de;
+    background: linear-gradient(180deg, #b8c0c8 0%, #969fa8 100%);
+    color: #363b40;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.65);
+
+    &:hover {
+      background: linear-gradient(180deg, #ff3b28 0%, #d41409 100%);
+      border-color: #ff9088;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(255, 42, 20, 0.65);
+    }
+  }
+}
+
+.waveform-screen {
+  flex: 1;
+  height: 100%;
+  border-radius: 11px;
+  border: 2px solid rgba(196, 205, 215, 0.72);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(120, 22, 12, 0.28) 0%, rgba(26, 28, 32, 0.96) 75%),
+    #1c1e22;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.9),
+    0 1px 2px rgba(255, 255, 255, 0.16);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 16px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.readout-stack {
+  font-family: @font-mono;
+  font-size: clamp(8.5px, 1.05vh, 11px);
+  font-weight: 700;
+  line-height: 1.38;
+  color: @timecode-orange;
+  text-shadow: 0 0 6px rgba(255, 58, 18, 0.65);
+  white-space: nowrap;
+
+  &.readout-left  { text-align: left; }
+  &.readout-right { text-align: right; }
+}
+
+.bpm-interactive {
+  cursor: ns-resize;
+  border-radius: 3px;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: #ff9c84;
+  }
+}
+
+#waveform-canvas {
+  width: 100%;
+  height: 100%;
+  max-height: 64px;
+  display: block;
+}
+
+// ==========================================================================
+// PUBLISH / STUDIO MIX EXPORT MODAL
+// ==========================================================================
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 7, 10, 0.82);
+  backdrop-filter: blur(8px);
+  .flex-center();
+  z-index: 100;
+  padding: 20px;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.modal-card {
+  width: ~"min(500px, 95vw)";
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 95, 95, 0.5);
+  background: linear-gradient(165deg, #2b2e34 0%, #191b1f 100%);
+  box-shadow:
+    0 25px 60px rgba(0, 0, 0, 0.9),
+    0 0 40px fade(@coke-red, 25%);
+  padding: 24px 26px;
+  color: #eef2f6;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+
+  .modal-coke-logo {
+    width: 84px;
+    height: 26px;
+    color: @coke-red-bright;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 14px;
+    letter-spacing: 1.6px;
+    flex: 1;
+  }
+
+  .modal-close {
+    background: transparent;
+    border: none;
+    color: #aab2bc;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      color: #ffffff;
+    }
+  }
+}
+
+.modal-subtitle {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #aeb6c0;
+}
+
+.mix-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  margin-bottom: 16px;
+
+  span {
+    color: #ff6254;
+    font-weight: 700;
+  }
+}
+
+.modal-field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+
+  label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #b8c0ca;
+  }
+
+  input {
+    padding: 10px 12px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: #131518;
+    color: #ffffff;
+    font-size: 13.5px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.16s ease;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &.modal-btn-record {
+    background: linear-gradient(180deg, #ff3420 0%, #c81005 100%);
+    border-color: #ff867c;
+    color: #ffffff;
+
+    &.is-recording {
+      animation: pulse-rec 0.7s infinite alternate;
+    }
+  }
+
+  &.modal-btn-download {
+    background: linear-gradient(180deg, #27a857 0%, #1b7e40 100%);
+    border-color: #7be39f;
+    color: #ffffff;
+  }
+
+  &.modal-btn-share {
+    background: #2c3037;
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #e6ecf2;
+
+    &:hover {
+      border-color: #ffffff;
+    }
+  }
+}
+
+.rec-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.modal-toast {
+  min-height: 18px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: #ff8c80;
+  text-align: center;
+}
+
+// ==========================================================================
+// RESPONSIVE FALLBACK FOR NARROW TABLETS / PHONES
+// ==========================================================================
+
+@media (max-width: @bp-tablet) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+  }
+
+  .kiosk-bezel {
+    width: 100%;
+    height: auto;
+    max-height: none;
+  }
+
+  .console-chassis {
+    grid-template-rows: auto auto;
+  }
+
+  .deck-upper {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-track-mixer,
+  .panel-remixer {
+    min-height: 440px;
+  }
+
+  .right-column-stack {
+    grid-template-rows: auto auto;
+  }
+
+  .panel-sequencer,
+  .panel-equalizer {
+    min-height: 240px;
+  }
+
+  .panel-transport {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+
+  .waveform-screen {
+    order: -1;
+    width: 100%;
+    flex: 1 1 100%;
+    height: 70px;
+  }
+}

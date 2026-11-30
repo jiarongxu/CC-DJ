@@ -1,0 +1,52 @@
+// ==========================================================================
+// COCA-COLA REMIXER — REUSABLE HARDWARE SKEUOMORPHIC MIXINS
+// ==========================================================================
+
+.flex-center() {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brushed-panel-surface() {
+  border-radius: 9px;
+  border: 1.5px solid @border-chrome;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, @panel-metal-top 0%, @panel-metal-mid 55%, @panel-metal-bot 100%);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 24px rgba(0, 0, 0, 0.35);
+}
+
+.recessed-led-housing(@radius: 4px) {
+  border-radius: @radius;
+  background: #1a1c1f;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.92),
+    0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.dark-hardware-btn(@radius: 7px) {
+  border-radius: @radius;
+  border: 1.6px solid rgba(195, 203, 213, 0.68);
+  background: linear-gradient(180deg, #363a40 0%, #22252a 100%);
+  color: @text-silver;
+  cursor: pointer;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: all 0.16s ease;
+}
+
+.red-led-glow(@color: @coke-red-bright, @spread: 16px) {
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.62),
+    0 0 @spread fade(@color, 52%),
+    inset 0 0 10px rgba(255, 205, 205, 0.6);
+}

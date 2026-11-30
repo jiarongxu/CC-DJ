@@ -1,0 +1,13 @@
+{
+  "name": "coca-cola-dj",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Coca-Cola Remixer — Interactive DJ Studio Console",
+  "scripts": {
+    "start": "python3 -m http.server 8123 --bind 127.0.0.1",
+    "check:less": "lessc less/styles.less /tmp/coca-cola-dj-check.css"
+  },
+  "devDependencies": {
+    "less": "^4.2.2"
+  }
+}

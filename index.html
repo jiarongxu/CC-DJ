@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Coca-Cola Remixer — Interactive DJ Studio Console</title>
+  <link rel="stylesheet/less" type="text/css" href="less/styles.less" />
+  <script>window.less = { env: 'production', async: false };</script>
+  <script src="node_modules/less/dist/less.min.js"></script>
+</head>
+<body>
+  <!-- Reusable Custom Vector Symbols (Icons, Wordmarks, Bottle Cap, Screws) -->
+  <svg class="svg-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <!-- Machined Hardware Corner Screw -->
+      <symbol id="icon-screw" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10.5" fill="url(#screw-bezel)" stroke="#181a1c" stroke-width="1.2" />
+        <circle cx="12" cy="12" r="7.8" fill="url(#screw-head)" stroke="rgba(255,255,255,0.35)" stroke-width="0.6" />
+        <path d="M8 12h8M12 8v8" stroke="#2c3035" stroke-width="2.1" stroke-linecap="round" />
+        <path d="M8.4 11.5h7.2M11.5 8.4v7.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.7" stroke-linecap="round" />
+      </symbol>
+
+      <linearGradient id="screw-bezel" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#6c727a" />
+        <stop offset="50%" stop-color="#35383d" />
+        <stop offset="100%" stop-color="#1d1f22" />
+      </linearGradient>
+      <linearGradient id="screw-head" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#eef2f6" />
+        <stop offset="45%" stop-color="#9aa2ab" />
+        <stop offset="100%" stop-color="#5a6068" />
+      </linearGradient>
+
+      <!-- Stylized Coca-Cola Classic Script Wordmark -->
+      <symbol id="logo-cocacola" viewBox="0 0 306 96">
+        <g fill="currentColor">
+          <!-- Classic Spencerian-inspired flowing script with signature ribbon swooshes -->
+          <path d="M56.5 19.2c-16.8 0-34.2 15.8-38.4 35.8-3.8 18.1 5.8 29.4 21.8 29.4 12.6 0 23.8-7.2 29.6-16.8l-4.6-2.8c-4.8 7.5-13.2 12.8-21.8 12.8-10.2 0-15.4-8.2-12.5-22.4 3.4-16.5 16.5-29.8 28.4-29.8 6.4 0 9.8 3.6 9.6 8.8-.2 3.6-2.4 6.5-5.2 7.8 4.8 1.5 11.8-1.8 13.4-8.6 1.8-7.8-6.4-14.2-20.3-14.2z" />
+          <!-- Signature lower C tail underline ribbon -->
+          <path d="M26 83.5c22.5 8.2 66.4 7.4 106.5-1.5 18.5-4.1 34.2-6.2 49.5-3.2l1.2-4.6c-16.2-3.4-33.5-1.1-53.2 3.3-38.4 8.5-79.2 9.1-101.6 1.4L26 83.5z" />
+          <!-- "oca-" -->
+          <path d="M83.2 44.5c-8.4 0-16.4 7.8-18.2 17.2-1.8 9.2 3.4 15.6 11.4 15.6 7.8 0 15.4-6.8 17.4-16.4 1.8-9.4-3.1-16.4-10.6-16.4zm-5.4 27.6c-4.2 0-6.2-4.2-4.8-11.2 1.4-7.1 5.6-11.4 9.8-11.4 4.1 0 5.9 4.2 4.6 11.2-1.4 7.1-5.5 11.4-9.6 11.4z" />
+          <path d="M117.5 48.2c1.2 0 2.2.8 2.4 2.4 2.8-.6 5.2-2.6 5.4-5.4.2-3.2-3.2-5.7-8.4-5.7-9.4 0-18.2 8.8-20.2 19.2-2 10.2 3.4 18.6 12.6 18.6 7.4 0 13.8-4.8 17.6-11.6l-3.8-2.2c-3.1 5.2-7.6 8.4-12.2 8.4-5.4 0-8.2-5.4-6.6-13.6 1.6-8.2 7.4-14.1 13.2-14.1z" />
+          <path d="M150.6 45.2l-1.4 4.2c-1.4-2.8-4.2-4.6-8.1-4.6-8.2 0-16.2 8.6-18.1 18.6-1.8 9.6 2.6 13.9 8.8 13.9 4.8 0 9.4-3.4 12.6-8.2l-.8 3.8c-.6 2.8.8 4.4 3.8 4.4 3.4 0 6.8-2.6 9.2-6.8l-2.8-2c-1.2 2-2.4 3-3.4 3-.8 0-1.1-.7-.8-2.2l5.8-24.1h-4.8zm-15.4 26.6c-3.6 0-5.2-3.4-3.8-10.4 1.4-7.2 5.8-11.8 9.8-11.8 3.4 0 5.2 2.8 4.6 7.6l-.8 4.2c-2.4 6.2-6.2 10.4-9.8 10.4z" />
+          <!-- Hyphen -->
+          <path d="M162.5 55.2l11.8-1.8-1.2 5.6-11.8 1.8z" />
+          <!-- Second "C" -->
+          <path d="M210.2 18.8c-16.4 0-33.2 15.6-37.2 35.4-3.8 18.2 5.4 29.6 20.8 29.6 12.4 0 23.2-7.1 28.8-16.6l-4.5-2.8c-4.6 7.4-12.8 12.6-21 12.6-9.8 0-14.8-8.2-12-22.2 3.3-16.4 16-29.8 27.6-29.8 6.2 0 9.4 3.5 9.2 8.6-.2 3.5-2.2 6.4-5 7.6 4.6 1.5 11.4-1.8 13-8.4 1.8-7.6-6.2-14-19.7-14z" />
+          <!-- "ola" tightly connected in script flow -->
+          <path d="M235.2 44.5c-8.4 0-16.4 7.8-18.2 17.2-1.8 9.2 3.4 15.6 11.4 15.6 7.8 0 15.4-6.8 17.4-16.4 1.8-9.4-3.1-16.4-10.6-16.4zm-5.4 27.6c-4.2 0-6.2-4.2-4.8-11.2 1.4-7.1 5.6-11.4 9.8-11.4 4.1 0 5.9 4.2 4.6 11.2-1.4 7.1-5.5 11.4-9.6 11.4z" />
+          <path d="M262.8 18.4l-11.8 50.4c-1 4.4.8 8.4 5.4 8.4 4.2 0 8.6-3.2 11.8-8.2l-2.8-2c-2.1 3.2-4.4 4.8-6.2 4.8-1.4 0-2-.9-1.6-3l11.6-50.4h-6.4z" />
+          <path d="M289.2 45.2l-1.4 4.2c-1.4-2.8-4.2-4.6-8.1-4.6-8.2 0-16.2 8.6-18.1 18.6-1.8 9.6 2.6 13.9 8.8 13.9 4.8 0 9.4-3.4 12.6-8.2l-.8 3.8c-.6 2.8.8 4.4 3.8 4.4 3.4 0 6.8-2.6 9.2-6.8l-2.8-2c-1.2 2-2.4 3-3.4 3-.8 0-1.1-.7-.8-2.2l5.8-24.1h-4.8zm-15.4 26.6c-3.6 0-5.2-3.4-3.8-10.4 1.4-7.2 5.8-11.8 9.8-11.8 3.4 0 5.2 2.8 4.6 7.6l-.8 4.2c-2.4 6.2-6.2 10.4-9.8 10.4z" />
+        </g>
+      </symbol>
+
+      <!-- Stylized Genre Wordmarks matching reference console -->
+      <!-- 1. COUNTRY (Western Condensed Slab-Serif) -->
+      <symbol id="wordmark-country" viewBox="0 0 180 38">
+        <text x="90" y="29" text-anchor="middle" fill="currentColor"
+          font-family="Rockwell, 'Clarendon', 'Georgia', serif"
+          font-weight="900" font-size="27" textLength="162" lengthAdjust="spacingAndGlyphs"
+          letter-spacing="0.5">COUNTRY</text>
+      </symbol>
+
+      <!-- 2. EDM (Futuristic Segmented Sci-Fi Geometric Wordmark) -->
+      <symbol id="wordmark-edm" viewBox="0 0 150 38">
+        <g fill="none" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Futuristic rounded E with floating middle bar -->
+          <path d="M44 8H21a6 6 0 0 0-6 6v10a6 6 0 0 0 6 6h23" />
+          <path d="M22 19h19" />
+          <!-- Futuristic rounded D -->
+          <path d="M56 8h19c8 0 13 4.5 13 11s-5 11-13 11H56V8z" />
+          <!-- Futuristic twin-arch M -->
+          <path d="M99 30V13a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v17" />
+          <path d="M117 13a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v17" />
+        </g>
+      </symbol>
+
+      <!-- 3. HIP HOP (Slanted Bold Street Tag Typography sized to match COUNTRY & EDM) -->
+      <symbol id="wordmark-hiphop" viewBox="0 0 168 38">
+        <g transform="skewX(-15) translate(13, 0)">
+          <text x="79" y="29" text-anchor="middle" fill="currentColor"
+            font-family="'Arial Black', 'Impact', 'Futura', sans-serif"
+            font-weight="900" font-size="26" textLength="142" lengthAdjust="spacingAndGlyphs">Hip Hop</text>
+        </g>
+      </symbol>
+
+      <!-- STEM PAD ICONS -->
+      <!-- DRUMS: Snare cylinder + crossed drumsticks -->
+      <symbol id="icon-drums" viewBox="0 0 64 64">
+        <!-- Crossed drumsticks -->
+        <path d="M29 28L46 9M35 28L43 11" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+        <circle cx="46.5" cy="8.5" r="2.1" fill="currentColor" />
+        <circle cx="43.5" cy="10.5" r="2.1" fill="currentColor" />
+        <!-- Drum body -->
+        <ellipse cx="31" cy="30" rx="18" ry="6.2" fill="none" stroke="currentColor" stroke-width="3.2" />
+        <path d="M13 30v12c0 4.2 8.1 7.5 18 7.5s18-3.3 18-7.5V30c0 3.8-8.1 6.8-18 6.8S13 33.8 13 30z" fill="currentColor" />
+      </symbol>
+
+      <!-- BASS: Diagonal 4-peg electric bass headstock & neck -->
+      <symbol id="icon-bass" viewBox="0 0 64 64">
+        <g fill="currentColor">
+          <!-- Neck -->
+          <path d="M11 47l18-17 7 7-18 17c-2.2 2-5.2 1.8-7 0s-2-4.8 0-7z" />
+          <!-- Headstock -->
+          <path d="M28 29c1-4 4-8 9-12 5-4 11-5 14-2 2.5 2.5 1 7.5-3 12-4 4.5-8 7-13 8l-7-6z" />
+          <!-- 4 Tuning pegs along top-left -->
+          <circle cx="33" cy="19" r="2.3" />
+          <circle cx="38" cy="15" r="2.3" />
+          <circle cx="43" cy="12" r="2.3" />
+          <circle cx="48" cy="10" r="2.3" />
+        </g>
+        <!-- Tuning posts cutout detail -->
+        <g fill="#ef2b2d" class="icon-cutout">
+          <circle cx="37" cy="24" r="1.5" />
+          <circle cx="41" cy="20.5" r="1.5" />
+          <circle cx="45" cy="17.5" r="1.5" />
+        </g>
+      </symbol>
+
+      <!-- CHORDS: Piano keys -->
+      <symbol id="icon-chords" viewBox="0 0 64 64">
+        <path d="M14 14h9v20h-3v16h-6V14zm14 0h8v20h-2v16h-4V34h-2V14zm13 0h9v36h-6V34h-3V14z" fill="currentColor" />
+        <!-- Clean 4-white-key / 3-black-key keyboard silhouette matching photo -->
+        <rect x="13" y="13" width="38" height="38" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4" />
+        <path d="M13 36h38" stroke="currentColor" stroke-width="1.2" opacity="0.25" />
+      </symbol>
+
+      <!-- MELODY: Beamed musical notes + floating eighth note -->
+      <symbol id="icon-melody" viewBox="0 0 64 64">
+        <!-- Small left eighth note -->
+        <path d="M17 18v15a4.5 4.5 0 1 1-2.5-4V16l6 3.5-3.5 1z" fill="currentColor" opacity="0.95" />
+        <!-- Main beamed pair -->
+        <path d="M27 42V18l21-5v23" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M27 24l21-5" stroke="currentColor" stroke-width="4.2" />
+        <ellipse cx="23.5" cy="43" rx="6.2" ry="4.6" transform="rotate(-18 23.5 43)" fill="currentColor" />
+        <ellipse cx="44.5" cy="37" rx="6.2" ry="4.6" transform="rotate(-18 44.5 37)" fill="currentColor" />
+        <!-- Small right eighth note -->
+        <path d="M53 38v11a3.6 3.6 0 1 1-2-3.2V36l5 3.5-3 1z" fill="currentColor" />
+      </symbol>
+
+      <!-- COCA-COLA REMIXER FX PAD ICONS -->
+      <!-- AHH: Parted smiling lips refreshing silhouette -->
+      <symbol id="icon-ahh" viewBox="0 0 64 64">
+        <g transform="rotate(-14 32 32)">
+          <!-- Outer lips contour -->
+          <path d="M12 31c5-9 13-13 20-11 3 .8 5 .8 8 0 6-2 11 3 13 10-2 11-10 19-21 19S14 41 12 31z"
+            fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" />
+          <!-- Upper teeth / lip line -->
+          <path d="M15 31c9-4 25-4 35-1-3 3-9 4-17 4s-14-1-18-3z" fill="currentColor" opacity="0.92" />
+          <!-- Refreshing open mouth interior highlight -->
+          <path d="M21 36c5 6 17 6 22-1-4 9-17 9-22 1z" fill="currentColor" />
+        </g>
+      </symbol>
+
+      <!-- POP: Soda can top circle + pull-tab -->
+      <symbol id="icon-pop" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="21.5" fill="currentColor" />
+        <!-- Can scored opening oval at bottom -->
+        <ellipse cx="32" cy="40.5" rx="9.5" ry="6.2" fill="none" stroke="var(--pad-cutout, #eef1f4)" stroke-width="2.2" />
+        <!-- Pull tab ring & rivet in negative space -->
+        <rect x="25.5" y="15.5" width="13" height="24" rx="6.5" fill="var(--pad-cutout, #eef1f4)" />
+        <rect x="28.3" y="18.3" width="7.4" height="8.5" rx="3.7" fill="currentColor" />
+        <circle cx="32" cy="32.5" r="2.5" fill="currentColor" />
+      </symbol>
+
+      <!-- CLINK: Tilted classic Coca-Cola contour bottle -->
+      <symbol id="icon-clink" viewBox="0 0 64 64">
+        <g transform="rotate(-32 32 32)" fill="currentColor">
+          <!-- Crown cap + neck + fluted contour body + waist + base -->
+          <rect x="29" y="8" width="6" height="2.8" rx="1" />
+          <path d="M29.4 10.8h5.2l1.2 10c.5 3.6 3.7 6.8 4.2 11.4.4 4.2-1.4 7.4-1.4 10.6 0 2.8 1.5 5.4 1.2 8.8-.2 2.4-1.8 4.2-4.2 4.2h-7.2c-2.4 0-4-1.8-4.2-4.2-.3-3.4 1.2-6 1.2-8.8 0-3.2-1.8-6.4-1.4-10.6.5-4.6 3.7-7.8 4.2-11.4l1.2-10z" />
+        </g>
+      </symbol>
+
+      <!-- FIZZ: Tumbler glass filled with sparkling soda -->
+      <symbol id="icon-fizz" viewBox="0 0 64 64">
+        <!-- Glass outline -->
+        <path d="M20 13h24l-2.6 38a2.5 2.5 0 0 1-2.5 2.3H25.1a2.5 2.5 0 0 1-2.5-2.3L20 13z"
+          fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
+        <!-- Soda liquid inside -->
+        <path d="M22.2 24.5c5-1.2 14.6 1.2 19.6 0L40 49.2H24l-1.8-24.7z" fill="currentColor" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Subtle Studio Booth Top Bar (inspired by ">> RECORDING <<" neon reflection above kiosk) -->
+  <header class="booth-topbar">
+    <div class="booth-chevrons left" aria-hidden="true">&raquo; &raquo;</div>
+    <button id="btn-live-status" class="recording-sign" type="button" title="Click to toggle Play / Pause (Spacebar)">
+      <span class="rec-dot"></span>
+      <span id="live-status-label">CLICK ANY CONTROL OR PRESS SPACE TO DROP BEAT</span>
+    </button>
+    <div class="booth-chevrons right" aria-hidden="true">&laquo; &laquo;</div>
+  </header>
+
+  <!-- MAIN COCA-COLA DJ HARDWARE KIOSK FRAME -->
+  <main class="kiosk-bezel" id="console-root">
+    <div class="console-chassis">
+
+      <!-- TOP 3-COLUMN MODULAR DECK -->
+      <div class="deck-upper">
+
+        <!-- ===============================================================
+             PANEL 1: TRACK MIXER (LEFT)
+             =============================================================== -->
+        <section class="panel panel-track-mixer" aria-label="Track Mixer">
+          <svg class="screw tl"><use href="#icon-screw" /></svg>
+          <svg class="screw tr"><use href="#icon-screw" /></svg>
+          <svg class="screw bl"><use href="#icon-screw" /></svg>
+          <svg class="screw br"><use href="#icon-screw" /></svg>
+
+          <div class="panel-header">
+            <span class="header-line"></span>
+            <h2 class="header-title">TRACK MIXER</h2>
+            <span class="header-line"></span>
+          </div>
+
+          <!-- 4 Stem Channel Strips: DRUMS, BASS, CHORDS, MELODY -->
+          <div class="mixer-strips" id="mixer-strips">
+            <!-- Populated cleanly & deterministically by app.js -->
+          </div>
+
+          <!-- Master Genre Preset Buttons -->
+          <div class="master-genre-row" role="group" aria-label="Master Genre Presets">
+            <button class="master-genre-btn" data-master-genre="COUNTRY" type="button" aria-label="All Stems Country">
+              <svg class="genre-svg"><use href="#wordmark-country" /></svg>
+            </button>
+            <button class="master-genre-btn" data-master-genre="HIP HOP" type="button" aria-label="All Stems Hip Hop">
+              <svg class="genre-svg"><use href="#wordmark-hiphop" /></svg>
+            </button>
+            <button class="master-genre-btn is-active" data-master-genre="EDM" type="button" aria-label="All Stems EDM">
+              <svg class="genre-svg"><use href="#wordmark-edm" /></svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             PANEL 2: Coca-Cola REMIXER (CENTER)
+             =============================================================== -->
+        <section class="panel panel-remixer" aria-label="Coca-Cola Remixer">
+          <svg class="screw tl"><use href="#icon-screw" /></svg>
+          <svg class="screw tr"><use href="#icon-screw" /></svg>
+          <svg class="screw bl"><use href="#icon-screw" /></svg>
+          <svg class="screw br"><use href="#icon-screw" /></svg>
+
+          <div class="panel-header remixer-header">
+            <span class="header-line"></span>
+            <h2 class="header-title coke-header-title">
+              <svg class="coke-header-logo" aria-label="Coca-Cola"><use href="#logo-cocacola" /></svg>
+              <span>REMIXER</span>
+            </h2>
+            <span class="header-line"></span>
+          </div>
+
+          <!-- 4 Iconic Coca-Cola FX Sampler Pads -->
+          <div class="fx-pads-row">
+            <div class="pad-unit">
+              <button class="silicone-pad fx-pad is-active" data-fx="ahh" type="button" aria-label="Ahh Sound Effect">
+                <svg class="pad-icon"><use href="#icon-ahh" /></svg>
+              </button>
+              <span class="pad-label">AHH</span>
+            </div>
+            <div class="pad-unit">
+              <button class="silicone-pad fx-pad" data-fx="pop" type="button" aria-label="Pop Can Sound Effect">
+                <svg class="pad-icon"><use href="#icon-pop" /></svg>
+              </button>
+              <span class="pad-label">POP</span>
+            </div>
+            <div class="pad-unit">
+              <button class="silicone-pad fx-pad" data-fx="clink" type="button" aria-label="Bottle Clink Sound Effect">
+                <svg class="pad-icon"><use href="#icon-clink" /></svg>
+              </button>
+              <span class="pad-label">CLINK</span>
+            </div>
+            <div class="pad-unit">
+              <button class="silicone-pad fx-pad" data-fx="fizz" type="button" aria-label="Fizz Pour Sound Effect">
+                <svg class="pad-icon"><use href="#icon-fizz" /></svg>
+              </button>
+              <span class="pad-label">FIZZ</span>
+            </div>
+          </div>
+
+          <!-- Giant Illuminated Red Scratch Jog Wheel -->
+          <div class="jog-section">
+            <div class="jog-assembly" id="jog-wheel" role="slider" aria-label="DJ Scratch Turntable Platter" tabindex="0">
+              <!-- Machined Brushed-Steel Outer Bezel with 12 Notches -->
+              <div class="jog-outer-bezel" id="jog-notches"></div>
+              <!-- Canvas renders 64 outer LEDs, rotating micro-dot metallic platter, and 28 inner LEDs at 60fps -->
+              <canvas id="jog-canvas" width="520" height="520"></canvas>
+              <!-- Center Chrome & Red Matrix Trigger Cap showing active FX icon -->
+              <button class="jog-center-btn" id="jog-center-btn" type="button" title="Trigger selected Coca-Cola FX">
+                <span class="jog-center-ring"></span>
+                <span class="jog-center-core">
+                  <svg class="jog-center-icon" id="jog-center-icon">
+                    <use id="jog-center-use" href="#icon-ahh" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+
+            <!-- Curved REV (-) and FWD (+) Nudge Controls -->
+            <button class="jog-nudge nudge-rev" id="btn-rev" type="button" title="Hold to Reverse / Spin Back">
+              <svg viewBox="0 0 68 42" class="nudge-arrow">
+                <path d="M12 6 C24 20, 38 30, 56 36 L44 37 L49 31 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+              <span class="nudge-sign">&minus;</span>
+              <span class="nudge-text">REV</span>
+            </button>
+
+            <button class="jog-nudge nudge-fwd" id="btn-fwd" type="button" title="Hold to Spin Forward / Speed Up">
+              <svg viewBox="0 0 68 42" class="nudge-arrow">
+                <path d="M56 6 C44 20, 30 30, 12 36 L24 37 L19 31 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+              <span class="nudge-sign">+</span>
+              <span class="nudge-text">FWD</span>
+            </button>
+          </div>
+
+          <!-- Horizontal Remixer Filter / Pitch Slider (LOW .. HIGH) -->
+          <div class="horiz-slider-row">
+            <span class="slider-end-label">LOW</span>
+            <div class="horiz-led-slider" id="remixer-slider" data-value="0.46" role="slider" aria-label="Remixer Filter Low to High" tabindex="0">
+              <div class="horiz-led-cells"></div>
+              <div class="horiz-fader-cap"></div>
+            </div>
+            <span class="slider-end-label">HIGH</span>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             RIGHT STACK: SEQUENCER (TOP) + EQUALIZER (BOTTOM)
+             =============================================================== -->
+        <div class="right-column-stack">
+
+          <!-- PANEL 3: SEQUENCER -->
+          <section class="panel panel-sequencer" aria-label="8-Step Sequencer">
+            <svg class="screw tl"><use href="#icon-screw" /></svg>
+            <svg class="screw tr"><use href="#icon-screw" /></svg>
+            <svg class="screw bl"><use href="#icon-screw" /></svg>
+            <svg class="screw br"><use href="#icon-screw" /></svg>
+
+            <div class="panel-header">
+              <span class="header-line"></span>
+              <h2 class="header-title">SEQUENCER</h2>
+              <span class="header-line"></span>
+            </div>
+
+            <!-- 8-Step Pad Grid (1-4, 5-8) -->
+            <div class="seq-grid" id="seq-grid">
+              <!-- Populated by app.js -->
+            </div>
+
+            <!-- 3 Instrument Selector Buttons -->
+            <div class="seq-inst-row" role="group" aria-label="Sequencer Instrument">
+              <button class="seq-inst-btn is-active" data-inst="guitar" type="button">GUITAR</button>
+              <button class="seq-inst-btn" data-inst="piano" type="button">PIANO</button>
+              <button class="seq-inst-btn" data-inst="synth" type="button">SYNTH</button>
+            </div>
+
+            <!-- Horizontal Sequencer Timbre Slider (LOW .. HIGH) -->
+            <div class="horiz-slider-row">
+              <span class="slider-end-label">LOW</span>
+              <div class="horiz-led-slider" id="seq-slider" data-value="0.76" role="slider" aria-label="Sequencer Tone Low to High" tabindex="0">
+                <div class="horiz-led-cells"></div>
+                <div class="horiz-fader-cap"></div>
+              </div>
+              <span class="slider-end-label">HIGH</span>
+            </div>
+          </section>
+
+          <!-- PANEL 4: EQUALIZER (Coca-Cola Bottle Cap Knobs!) -->
+          <section class="panel panel-equalizer" aria-label="Master Equalizer">
+            <svg class="screw tl"><use href="#icon-screw" /></svg>
+            <svg class="screw tr"><use href="#icon-screw" /></svg>
+            <svg class="screw bl"><use href="#icon-screw" /></svg>
+            <svg class="screw br"><use href="#icon-screw" /></svg>
+
+            <div class="panel-header">
+              <span class="header-line"></span>
+              <h2 class="header-title">EQUALIZER</h2>
+              <span class="header-line"></span>
+            </div>
+
+            <div class="eq-controls-layout">
+              <!-- BASS Bottle-Cap Knob -->
+              <div class="bottlecap-unit">
+                <div class="bottlecap-dial" id="knob-bass" data-value="0.72" role="slider" aria-label="Bass Equalizer" tabindex="0">
+                  <svg class="knob-led-arc" viewBox="0 0 220 220"></svg>
+                  <div class="bottlecap-well">
+                    <div class="bottlecap-rotor">
+                      <svg class="bottlecap-svg" viewBox="0 0 200 200"></svg>
+                    </div>
+                  </div>
+                </div>
+                <span class="eq-label">BASS</span>
+              </div>
+
+              <!-- Center ON/OFF Stomp Switch -->
+              <div class="eq-power-unit">
+                <span class="eq-power-label">ON/OFF</span>
+                <button class="eq-stomp-btn is-on" id="btn-eq-toggle" type="button" aria-pressed="true" aria-label="Toggle Equalizer On or Off">
+                  <span class="stomp-led"></span>
+                </button>
+              </div>
+
+              <!-- TREBLE Bottle-Cap Knob -->
+              <div class="bottlecap-unit">
+                <div class="bottlecap-dial" id="knob-treble" data-value="0.72" role="slider" aria-label="Treble Equalizer" tabindex="0">
+                  <svg class="knob-led-arc" viewBox="0 0 220 220"></svg>
+                  <div class="bottlecap-well">
+                    <div class="bottlecap-rotor">
+                      <svg class="bottlecap-svg" viewBox="0 0 200 200"></svg>
+                    </div>
+                  </div>
+                </div>
+                <span class="eq-label">TREBLE</span>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- =================================================================
+           PANEL 5: BOTTOM MASTER TIMELINE & WAVEFORM TRANSPORT BAR
+           ================================================================= -->
+      <section class="panel panel-transport" aria-label="Master Timeline and Publish">
+        <svg class="screw tl"><use href="#icon-screw" /></svg>
+        <svg class="screw tr"><use href="#icon-screw" /></svg>
+        <svg class="screw bl"><use href="#icon-screw" /></svg>
+        <svg class="screw br"><use href="#icon-screw" /></svg>
+
+        <button class="transport-pill-btn btn-restart" id="btn-restart" type="button">RESTART</button>
+
+        <div class="waveform-screen" id="waveform-screen" title="Click waveform to Play / Pause; scroll on BPM to adjust tempo">
+          <div class="readout-stack readout-left">
+            <div>BEAT: <span id="beat-left">4.6156</span></div>
+            <div class="bpm-interactive" id="bpm-control-left" title="Scroll or click to cycle BPM (100 - 140)">BPM: <span id="bpm-left">120</span></div>
+            <div>TIME: <span id="time-left">11:7119</span></div>
+          </div>
+
+          <canvas id="waveform-canvas" width="960" height="96"></canvas>
+
+          <div class="readout-stack readout-right">
+            <div><span id="beat-right">4.6156</span> &nbsp;BEAT</div>
+            <div class="bpm-interactive" id="bpm-control-right" title="Scroll or click to cycle BPM (100 - 140)"><span id="bpm-right">120</span> &nbsp;BPM</div>
+            <div><span id="time-right">11:7119</span> &nbsp;TIME</div>
+          </div>
+        </div>
+
+        <button class="transport-pill-btn btn-publish" id="btn-publish" type="button">PUBLISH</button>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       PUBLISH / STUDIO EXPORT MODAL
+       ===================================================================== -->
+  <div class="modal-backdrop" id="publish-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <svg class="modal-coke-logo"><use href="#logo-cocacola" /></svg>
+        <h3 id="modal-title">STUDIO REMIX PUBLISHER</h3>
+        <button class="modal-close" id="btn-close-modal" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <p class="modal-subtitle">Your custom multi-genre Coca-Cola DJ session is ready to share or record live.</p>
+
+      <div class="mix-summary" id="mix-summary"></div>
+
+      <div class="modal-field-row">
+        <label for="dj-track-name">TRACK TITLE</label>
+        <input id="dj-track-name" type="text" value="Coke Studio Midnight Fizz Remix" maxlength="48" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-record" id="btn-record-mix" type="button">
+          <span class="rec-indicator"></span>
+          <span id="record-btn-label">RECORD 8s LIVE AUDIO CLIP</span>
+        </button>
+        <a class="modal-btn modal-btn-download" id="btn-download-mix" hidden download="coca-cola-remix.webm">
+          DOWNLOAD AUDIO MIX
+        </a>
+        <button class="modal-btn modal-btn-share" id="btn-copy-preset" type="button">
+          COPY SHAREABLE REMIX LINK
+        </button>
+      </div>
+      <p class="modal-toast" id="modal-toast" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

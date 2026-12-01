@@ -171,7 +171,41 @@ function buildTrackMixer() {
     };
     renderTumbler(0);
 
+    // Touch-swipe & pointer-drag spinning for iPad / tablet fingers + tap fallback
+    let tumblerStartY = 0;
+    let tumblerStepAccum = 0;
+    let tumblerDidSwipe = false;
+
+    tumbler.addEventListener('pointerdown', (e) => {
+      tumblerStartY = e.clientY;
+      tumblerStepAccum = 0;
+      tumblerDidSwipe = false;
+      tumbler.setPointerCapture(e.pointerId);
+    });
+
+    tumbler.addEventListener('pointermove', (e) => {
+      if (!tumbler.hasPointerCapture(e.pointerId)) return;
+      const dy = tumblerStartY - e.clientY;
+      const stepDelta = Math.trunc(dy / 22) - tumblerStepAccum;
+      if (stepDelta !== 0) {
+        tumblerDidSwipe = true;
+        tumblerStepAccum += stepDelta;
+        const dir = stepDelta > 0 ? 1 : -1;
+        const idx = GENRE_ORDER.indexOf(engine.stems[cfg.key].genre);
+        const next = GENRE_ORDER[(idx + dir + GENRE_ORDER.length) % GENRE_ORDER.length];
+        engine.setStemGenre(cfg.key, next);
+        renderTumbler(dir);
+        showValueHud(`${cfg.label}: ${next}`, tumbler);
+        syncMasterGenreButtons();
+        syncPlayStateUI();
+      }
+    });
+
     tumbler.addEventListener('click', (e) => {
+      if (tumblerDidSwipe) {
+        tumblerDidSwipe = false;
+        return;
+      }
       const slot = e.target.closest('.tumbler-slot');
       if (!slot) return;
       let targetGenre = slot.dataset.genre;
@@ -905,18 +939,31 @@ function setupEqualizer() {
 // 5. TRANSPORT, BPM, KEYBOARD SHORTCUTS & PUBLISH MODAL
 // ============================================================================
 
+function isTouchDevice() {
+  return window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+}
+
 function syncPlayStateUI() {
   document.body.classList.toggle('is-playing', engine.isPlaying);
   const label = document.getElementById('live-status-label');
+  const touch = isTouchDevice();
   if (engine.isRecording) {
     label.textContent = 'RECORDING LIVE STUDIO MIX...';
   } else if (engine.isPlaying) {
-    const deckSuffix = engine.customTrackName ? ` • MP3 DECK` : '';
-    label.textContent = `RECORDING • LIVE ON AIR${deckSuffix} (SPACE TO PAUSE)`;
+    const deckSuffix = engine.customTrackName ? ' • MP3' : '';
+    label.textContent = touch
+      ? `LIVE ON AIR${deckSuffix} • TAP TO PAUSE`
+      : `RECORDING • LIVE ON AIR${deckSuffix} (SPACE TO PAUSE)`;
   } else {
-    label.textContent = engine.hasStartedOnce
-      ? 'PAUSED • CLICK OR PRESS SPACE TO RESUME'
-      : 'CLICK ANY CONTROL OR PRESS SPACE TO DROP BEAT';
+    if (touch) {
+      label.textContent = engine.hasStartedOnce
+        ? 'PAUSED • TAP TO RESUME'
+        : 'TAP ANY CONTROL TO DROP BEAT';
+    } else {
+      label.textContent = engine.hasStartedOnce
+        ? 'PAUSED • CLICK OR PRESS SPACE TO RESUME'
+        : 'CLICK ANY CONTROL OR PRESS SPACE TO DROP BEAT';
+    }
   }
 }
 
@@ -951,8 +998,35 @@ function setupTransportAndPublish() {
   };
   ['bpm-control-left', 'bpm-control-right'].forEach((id) => {
     const el = document.getElementById(id);
+    let bpmStartY = 0;
+    let bpmStartVal = 120;
+    let bpmDragged = false;
+
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      bpmStartY = e.clientY;
+      bpmStartVal = engine.bpm;
+      bpmDragged = false;
+      el.setPointerCapture(e.pointerId);
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!el.hasPointerCapture(e.pointerId)) return;
+      const dy = bpmStartY - e.clientY;
+      if (Math.abs(dy) >= 6) {
+        bpmDragged = true;
+        engine.init();
+        engine.bpm = Math.max(88, Math.min(152, Math.round(bpmStartVal + dy / 5)));
+        showValueHud(`TEMPO: ${engine.bpm} BPM`, el);
+      }
+    });
+
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (bpmDragged) {
+        bpmDragged = false;
+        return;
+      }
       const presets = [95, 105, 115, 120, 128, 138];
       const next = presets.find((p) => p > engine.bpm) || presets[0];
       engine.bpm = next;
@@ -1388,6 +1462,26 @@ function initConsole() {
   const eqSetters = setupEqualizer();
   setupTransportAndPublish();
   restorePresetFromHash(refreshSeqPads, eqSetters);
+  syncPlayStateUI();
+
+  // Keep faders, sliders, and bezel notches aligned on iPadOS orientation/Safari toolbar resize
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+  });
+
+  // Unlock iPadOS / iOS Safari WebAudio cleanly on first touch
+  const unlockTouchAudio = () => {
+    if (engine.ctx && (engine.ctx.state === 'suspended' || engine.ctx.state === 'interrupted')) {
+      engine.ctx.resume();
+    }
+  };
+  window.addEventListener('touchend', unlockTouchAudio, { passive: true });
+
   if (window.less && window.less.pageLoadFinished) {
     window.less.pageLoadFinished.then(() => {
       window.dispatchEvent(new Event('resize'));

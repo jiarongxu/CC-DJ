@@ -83,7 +83,7 @@ export class CokeAudioEngine {
 
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
         this.ctx.resume();
       }
       return;
@@ -91,6 +91,17 @@ export class CokeAudioEngine {
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AudioCtx();
+
+    // iOS / iPadOS Safari silent 1-frame buffer unlock on initial user gesture
+    try {
+      const unlockBuf = this.ctx.createBuffer(1, 1, 22050);
+      const unlockSrc = this.ctx.createBufferSource();
+      unlockSrc.buffer = unlockBuf;
+      unlockSrc.connect(this.ctx.destination);
+      unlockSrc.start(0);
+    } catch {
+      // Ignore if not needed
+    }
 
     // Master chain: (stemsBus + deckGain) -> remixerFilter -> eqBassNode -> eqTrebleNode -> masterCompressor -> masterGain -> destination
     this.stemsBus = this.ctx.createGain();

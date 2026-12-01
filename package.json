@@ -4,7 +4,8 @@
   "private": true,
   "description": "Coca-Cola Remixer — Interactive DJ Studio Console",
   "scripts": {
-    "start": "python3 -m http.server 8123 --bind 127.0.0.1",
+    "start": "python3 -m http.server 8123",
+    "build": "node scripts/build-pages.mjs",
     "check:less": "lessc less/styles.less /tmp/coca-cola-dj-check.css"
   },
   "devDependencies": {
